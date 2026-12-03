@@ -176,7 +176,9 @@ export const useSimStore = create<SimStoreState>((set) => ({
       turnSignal: 'none',
       resetCounter: s.resetCounter + 1,
       examRestartCounter:
-        s.simMode === 'exam' ? s.examRestartCounter + 1 : s.examRestartCounter,
+        s.simMode === 'exam' || s.exam.status !== 'running'
+          ? s.examRestartCounter + 1
+          : s.examRestartCounter,
     })),
 
   jumpToStation: (activeSpawnId) =>
