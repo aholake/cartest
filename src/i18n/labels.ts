@@ -25,7 +25,7 @@ interface Labels {
 export const LABELS: Record<Language, Labels> = {
   vi: {
     title: 'Mô Phỏng Lái Xe Sa Hình B1',
-    phaseTag: 'Giai đoạn 2 · Sân Sa Hình 10 bài thi chuẩn',
+    phaseTag: 'Giai đoạn 3 · Chấm điểm & Thi sát hạch 100 điểm',
     cameras: {
       first: 'Góc nhìn 1 (Cabin)',
       third: 'Góc nhìn 3 (Theo xe)',
@@ -59,7 +59,7 @@ export const LABELS: Record<Language, Labels> = {
   },
   en: {
     title: 'Vietnam B1 Driving Simulator',
-    phaseTag: 'Phase 2 · Full Scaled Sa Hinh Track',
+    phaseTag: 'Phase 3 · 100-Point Exam & Scoring',
     cameras: {
       first: '1st View (Cockpit)',
       third: '3rd View (Chase)',

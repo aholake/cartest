@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { useSimStore } from '../store/useSimStore';
 import type { CameraMode } from '../types/sim';
+import { AudioEngine } from './AudioEngine';
 import { CarModel } from './CarModel';
+import { ExamEngine } from './ExamEngine';
 import { InputManager } from './InputManager';
 import { SPAWN_PRESETS } from './SaHinhLayout';
 import { SaHinhTrack } from './SaHinhTrack';
@@ -18,6 +20,8 @@ export class SimEngine {
   private readonly track: SaHinhTrack;
   private readonly carModel: CarModel;
   private readonly inputManager: InputManager;
+  private readonly audioEngine: AudioEngine;
+  private readonly examEngine: ExamEngine;
 
   // Working 1st-person mirrors
   private readonly leftMirrorCam: THREE.PerspectiveCamera;
@@ -33,6 +37,8 @@ export class SimEngine {
   private signalBlinkOn = false;
   private lastCameraMode: CameraMode = 'first';
   private lastResetCounter = 0;
+  private lastExamRestartCounter = 0;
+  private lastHazardCounter = 0;
   private frameIndex = 0;
 
   // Smoothed chase camera state
@@ -73,7 +79,6 @@ export class SimEngine {
 
     this.mainCamera = new THREE.PerspectiveCamera(62, w / h, 0.08, 380);
 
-    // Lighting
     const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.85);
     this.scene.add(hemi);
 
@@ -92,7 +97,6 @@ export class SimEngine {
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    // Physics, Sa Hình Track, and Car
     this.physics = new VehiclePhysics();
     this.track = new SaHinhTrack(this.scene, this.physics);
     this.carModel = new CarModel(this.scene);
@@ -116,10 +120,25 @@ export class SimEngine {
     this.inputManager = new InputManager();
     this.inputManager.attach();
 
+    this.audioEngine = new AudioEngine();
+    this.audioEngine.attach();
+
+    this.examEngine = new ExamEngine(this.audioEngine);
+
     const store = useSimStore.getState();
     this.lastResetCounter = store.resetCounter;
+    this.lastExamRestartCounter = store.examRestartCounter;
+    this.lastHazardCounter = store.triggerHazardCounter;
     this.lastCameraMode = store.cameraMode;
     this.spawnAtPreset(store.activeSpawnId);
+
+    const initialExam = this.examEngine.reset(
+      store.simMode,
+      store.activeSpawnId,
+      store.language,
+      false,
+    );
+    store.updateExam(initialExam);
 
     window.addEventListener('resize', this.onResize);
   }
@@ -171,6 +190,7 @@ export class SimEngine {
     }
     window.removeEventListener('resize', this.onResize);
     this.inputManager.detach();
+    this.audioEngine.detach();
     this.leftMirrorRT.dispose();
     this.rightMirrorRT.dispose();
     this.centerMirrorRT.dispose();
@@ -189,6 +209,26 @@ export class SimEngine {
       this.spawnAtPreset(store.activeSpawnId);
     }
 
+    if (store.examRestartCounter !== this.lastExamRestartCounter) {
+      this.lastExamRestartCounter = store.examRestartCounter;
+      const snap = this.examEngine.reset(
+        store.simMode,
+        store.activeSpawnId,
+        store.language,
+        store.voiceEnabled,
+      );
+      store.updateExam(snap);
+    }
+
+    if (store.triggerHazardCounter !== this.lastHazardCounter) {
+      this.lastHazardCounter = store.triggerHazardCounter;
+      this.examEngine.triggerEmergencyHazard(
+        store.language,
+        store.soundEnabled,
+        store.voiceEnabled,
+      );
+    }
+
     // Blink turn signals at ~1.5 Hz
     if (store.turnSignal !== 'none') {
       this.blinkTimer += dt;
@@ -204,6 +244,26 @@ export class SimEngine {
     const signals = this.track.update(dt);
     const input = this.inputManager.sample(dt, store.telemetry.speedKmh);
     const pose = this.physics.step(dt, input, store.gear);
+
+    const examSnap = this.examEngine.update(
+      dt,
+      pose,
+      store.turnSignal,
+      signals,
+      store.language,
+      store.soundEnabled,
+      store.voiceEnabled,
+      store.emergencyEnabled,
+    );
+
+    this.audioEngine.update(
+      dt,
+      pose.rpm,
+      this.signalBlinkOn,
+      store.turnSignal !== 'none',
+      examSnap.emergency.active && !examSnap.emergency.stoppedInTime,
+      store.soundEnabled,
+    );
 
     this.carModel.update({
       pose,
@@ -255,6 +315,7 @@ export class SimEngine {
         signalPhase: { ns: signals.nsPhase, ew: signals.ewPhase },
         wheelContacts: pose.wheelContacts,
       });
+      store.updateExam(examSnap);
     }
   }
 

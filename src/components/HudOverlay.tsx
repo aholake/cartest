@@ -3,16 +3,24 @@ import {
   ArrowLeft,
   ArrowRight,
   Camera,
+  ClipboardCheck,
   HelpCircle,
   Languages,
   Map as MapIcon,
+  MessageSquare,
   RotateCcw,
+  Siren,
+  Volume2,
+  VolumeX,
+  Wrench,
 } from 'lucide-react';
 import { LABELS } from '../i18n/labels';
 import { SPAWN_PRESETS } from '../sim/SaHinhLayout';
 import { useSimStore } from '../store/useSimStore';
 import type { CameraMode, GearMode } from '../types/sim';
+import { ExamPanel } from './ExamPanel';
 import { MiniMap } from './MiniMap';
+import { ResultModal } from './ResultModal';
 
 const GEARS: GearMode[] = ['P', 'R', 'N', 'D'];
 const CAMERAS: CameraMode[] = ['first', 'third', 'top'];
@@ -26,6 +34,9 @@ export function HudOverlay() {
     turnSignal,
     telemetry,
     activeSpawnId,
+    simMode,
+    soundEnabled,
+    voiceEnabled,
     showHelp,
     showMiniMap,
     toggleLanguage,
@@ -36,8 +47,13 @@ export function HudOverlay() {
     setVirtualPedal,
     triggerReset,
     jumpToStation,
+    startExamMode,
+    switchToPracticeMode,
+    triggerManualHazard,
     setShowHelp,
     setShowMiniMap,
+    toggleSound,
+    toggleVoice,
   } = useSimStore();
 
   const t = LABELS[language];
@@ -63,19 +79,67 @@ export function HudOverlay() {
             </div>
           </div>
 
-          {/* Station Quick-Jump Selector */}
-          <select
-            aria-label="Select station"
-            value={activeSpawnId}
-            onChange={(e) => jumpToStation(e.target.value)}
-            className="cursor-pointer rounded-xl border border-white/15 bg-slate-950/80 px-3 py-2.5 text-xs font-semibold text-sky-300 backdrop-blur-md shadow-lg outline-none hover:border-sky-400/50"
-          >
-            {SPAWN_PRESETS.map((st) => (
-              <option key={st.id} value={st.id} className="bg-slate-900 text-white">
-                {language === 'vi' ? st.labelVi : st.labelEn}
-              </option>
-            ))}
-          </select>
+          {/* Mode Switcher: Practice vs Exam */}
+          <div className="flex items-center rounded-xl border border-white/15 bg-slate-950/80 p-1 backdrop-blur-md shadow-lg">
+            <button
+              type="button"
+              onClick={switchToPracticeMode}
+              className={`cursor-pointer flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                simMode === 'practice'
+                  ? 'bg-sky-500 text-slate-950'
+                  : 'text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              <Wrench className="h-3.5 w-3.5" />
+              {language === 'vi' ? 'Luyện tập' : 'Practice'}
+            </button>
+            <button
+              type="button"
+              onClick={startExamMode}
+              className={`cursor-pointer flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                simMode === 'exam'
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              <ClipboardCheck className="h-3.5 w-3.5" />
+              {language === 'vi' ? 'Thi sát hạch' : 'Exam Mode'}
+            </button>
+          </div>
+
+          {/* Station Quick-Jump Selector (Practice Mode) */}
+          {simMode === 'practice' && (
+            <>
+              <select
+                aria-label="Select station"
+                value={activeSpawnId}
+                onChange={(e) => jumpToStation(e.target.value)}
+                className="cursor-pointer rounded-xl border border-white/15 bg-slate-950/80 px-3 py-2 text-xs font-semibold text-sky-300 backdrop-blur-md shadow-lg outline-none hover:border-sky-400/50"
+              >
+                {SPAWN_PRESETS.map((st) => (
+                  <option key={st.id} value={st.id} className="bg-slate-900 text-white">
+                    {language === 'vi' ? st.labelVi : st.labelEn}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={triggerManualHazard}
+                title={
+                  language === 'vi'
+                    ? 'Kích hoạt thử tình huống khẩn cấp'
+                    : 'Trigger test emergency hazard'
+                }
+                className="cursor-pointer flex items-center gap-1 rounded-xl border border-rose-500/40 bg-rose-950/80 px-2.5 py-2 text-xs font-bold text-rose-300 hover:bg-rose-900/90 backdrop-blur-md"
+              >
+                <Siren className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">
+                  {language === 'vi' ? 'Thử Khẩn cấp' : 'Test Hazard'}
+                </span>
+              </button>
+            </>
+          )}
         </div>
 
         {/* Camera Switcher & Actions */}
@@ -119,6 +183,36 @@ export function HudOverlay() {
 
           <button
             type="button"
+            onClick={toggleSound}
+            title={soundEnabled ? 'Mute Audio' : 'Unmute Audio'}
+            className={`cursor-pointer rounded-lg p-1.5 transition ${
+              soundEnabled
+                ? 'bg-emerald-500/20 text-emerald-300'
+                : 'text-slate-400 hover:bg-white/10'
+            }`}
+          >
+            {soundEnabled ? (
+              <Volume2 className="h-4 w-4" />
+            ) : (
+              <VolumeX className="h-4 w-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleVoice}
+            title={voiceEnabled ? 'Mute Voice Cues' : 'Enable Voice Cues'}
+            className={`cursor-pointer rounded-lg p-1.5 transition ${
+              voiceEnabled
+                ? 'bg-amber-500/20 text-amber-300'
+                : 'text-slate-400 hover:bg-white/10'
+            }`}
+          >
+            <MessageSquare className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowMiniMap(!showMiniMap)}
             title="Toggle Mini-Map"
             className={`cursor-pointer rounded-lg p-1.5 transition ${
@@ -144,11 +238,14 @@ export function HudOverlay() {
         </div>
       </div>
 
-      {/* Middle Row: MiniMap (left) & Collapsible Controls Card (right) */}
+      {/* Middle Row: MiniMap (left), Exam Panel (center), Controls Card (right) */}
       <div className="flex items-start justify-between gap-3">
-        <div>{showMiniMap && <MiniMap />}</div>
-
-        {showHelp && (
+        <div className="shrink-0">{showMiniMap && <MiniMap />}</div>
+        <div className="flex-1 flex justify-center">
+          <ExamPanel />
+        </div>
+        <div className="shrink-0">
+          {showHelp && (
           <div className="pointer-events-auto rounded-xl border border-white/15 bg-slate-950/80 p-3 text-xs text-slate-200 backdrop-blur-md shadow-xl max-w-xs">
             <div className="mb-1.5 flex items-center justify-between font-bold text-white">
               <span>{t.controlsTitle}</span>
@@ -177,8 +274,11 @@ export function HudOverlay() {
               {t.b1Hint}
             </p>
           </div>
-        )}
+          )}
+        </div>
       </div>
+
+      <ResultModal />
 
       {/* Bottom HUD Cluster */}
       <div className="flex flex-wrap items-end justify-between gap-3">

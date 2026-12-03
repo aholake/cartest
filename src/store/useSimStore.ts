@@ -1,8 +1,10 @@
 import { create } from 'zustand';
 import type {
   CameraMode,
+  ExamSnapshot,
   GearMode,
   Language,
+  SimMode,
   TurnSignalMode,
   VehicleTelemetry,
 } from '../types/sim';
@@ -23,9 +25,16 @@ interface SimStoreState {
   telemetry: VehicleTelemetry;
   virtualPedals: VirtualPedals;
   resetCounter: number;
+  examRestartCounter: number;
+  triggerHazardCounter: number;
   activeSpawnId: string;
   showHelp: boolean;
   showMiniMap: boolean;
+  soundEnabled: boolean;
+  voiceEnabled: boolean;
+  emergencyEnabled: boolean;
+  simMode: SimMode;
+  exam: ExamSnapshot;
 
   setLanguage: (lang: Language) => void;
   toggleLanguage: () => void;
@@ -39,13 +48,41 @@ interface SimStoreState {
   setTurnSignal: (mode: TurnSignalMode) => void;
   setVirtualPedal: (key: keyof VirtualPedals, active: boolean) => void;
   updateTelemetry: (telemetry: VehicleTelemetry) => void;
+  updateExam: (exam: ExamSnapshot) => void;
   triggerReset: () => void;
   jumpToStation: (spawnId: string) => void;
+  startExamMode: () => void;
+  switchToPracticeMode: () => void;
+  triggerManualHazard: () => void;
   setShowHelp: (show: boolean) => void;
   setShowMiniMap: (show: boolean) => void;
+  toggleSound: () => void;
+  toggleVoice: () => void;
+  toggleEmergencyEnabled: () => void;
 }
 
 const GEAR_ORDER: GearMode[] = ['P', 'R', 'N', 'D'];
+
+export const INITIAL_EXAM: ExamSnapshot = {
+  mode: 'practice',
+  status: 'running',
+  score: 100,
+  elapsedSec: 0,
+  maxTimeSec: 1080,
+  currentStepIndex: 0,
+  completedStations: [],
+  promptVi: 'Bật xi-nhan trái (Q), nhả phanh tay (Space) và qua vạch Xuất phát',
+  promptEn: 'Turn on left signal (Q), release handbrake (Space) & cross Start line',
+  events: [],
+  emergency: {
+    active: false,
+    triggeredInRun: false,
+    hazardActivated: false,
+    stoppedInTime: false,
+    remainingSec: 0,
+    holdSec: 0,
+  },
+};
 
 const INITIAL_TELEMETRY: VehicleTelemetry = {
   speedKmh: 0,
@@ -84,9 +121,16 @@ export const useSimStore = create<SimStoreState>((set) => ({
     steerRight: false,
   },
   resetCounter: 0,
+  examRestartCounter: 0,
+  triggerHazardCounter: 0,
   activeSpawnId: 'start',
   showHelp: false,
   showMiniMap: true,
+  soundEnabled: true,
+  voiceEnabled: true,
+  emergencyEnabled: true,
+  simMode: 'practice',
+  exam: INITIAL_EXAM,
 
   setLanguage: (language) => set({ language }),
   toggleLanguage: () =>
@@ -123,14 +167,54 @@ export const useSimStore = create<SimStoreState>((set) => ({
     })),
 
   updateTelemetry: (telemetry) => set({ telemetry }),
+  updateExam: (exam) => set({ exam }),
+
   triggerReset: () =>
-    set((s) => ({ handbrake: true, resetCounter: s.resetCounter + 1 })),
+    set((s) => ({
+      handbrake: true,
+      turnSignal: 'none',
+      resetCounter: s.resetCounter + 1,
+      examRestartCounter:
+        s.simMode === 'exam' ? s.examRestartCounter + 1 : s.examRestartCounter,
+    })),
+
   jumpToStation: (activeSpawnId) =>
     set((s) => ({
+      simMode: 'practice',
       activeSpawnId,
       handbrake: true,
+      turnSignal: 'none',
       resetCounter: s.resetCounter + 1,
+      examRestartCounter: s.examRestartCounter + 1,
     })),
+
+  startExamMode: () =>
+    set((s) => ({
+      simMode: 'exam',
+      activeSpawnId: 'start',
+      gear: 'D',
+      handbrake: true,
+      turnSignal: 'none',
+      resetCounter: s.resetCounter + 1,
+      examRestartCounter: s.examRestartCounter + 1,
+    })),
+
+  switchToPracticeMode: () =>
+    set((s) => ({
+      simMode: 'practice',
+      handbrake: true,
+      turnSignal: 'none',
+      resetCounter: s.resetCounter + 1,
+      examRestartCounter: s.examRestartCounter + 1,
+    })),
+
+  triggerManualHazard: () =>
+    set((s) => ({ triggerHazardCounter: s.triggerHazardCounter + 1 })),
+
   setShowHelp: (showHelp) => set({ showHelp }),
   setShowMiniMap: (showMiniMap) => set({ showMiniMap }),
+  toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
+  toggleVoice: () => set((s) => ({ voiceEnabled: !s.voiceEnabled })),
+  toggleEmergencyEnabled: () =>
+    set((s) => ({ emergencyEnabled: !s.emergencyEnabled })),
 }));

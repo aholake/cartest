@@ -1,3 +1,4 @@
+import { EXAM_STATION_ORDER } from '../sim/ExamEngine';
 import {
   GREEN_ISLANDS,
   HILL_RAMP_SPEC,
@@ -18,8 +19,9 @@ function pointsToSvgPath(pts: Array<{ x: number; z: number }>): string {
 }
 
 export function MiniMap() {
-  const { telemetry, activeSpawnId, language, jumpToStation } = useSimStore();
+  const { telemetry, exam, language, jumpToStation } = useSimStore();
   const { position, headingDeg, signalPhase } = telemetry;
+  const activeStationId = EXAM_STATION_ORDER[exam.currentStepIndex] ?? 'start';
 
   const nsColor =
     signalPhase.ns === 'green'
@@ -160,7 +162,8 @@ export function MiniMap() {
 
         {/* Clickable Station Markers (1..10) */}
         {SPAWN_PRESETS.map((st) => {
-          const isActive = activeSpawnId === st.id;
+          const isActive = activeStationId === st.id;
+          const isDone = exam.completedStations.includes(st.id);
           return (
             <g
               key={st.id}
@@ -172,8 +175,10 @@ export function MiniMap() {
                 cx={st.x}
                 cy={st.z}
                 r={3.2}
-                fill={isActive ? '#0ea5e9' : '#0f172a'}
-                stroke={isActive ? '#ffffff' : '#94a3b8'}
+                fill={
+                  isActive ? '#0ea5e9' : isDone ? '#16a34a' : '#0f172a'
+                }
+                stroke={isActive ? '#ffffff' : isDone ? '#86efac' : '#94a3b8'}
                 strokeWidth={0.7}
               />
               <text

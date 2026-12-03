@@ -8,6 +8,43 @@ export type Language = 'vi' | 'en';
 
 export type LightPhase = 'green' | 'amber' | 'red';
 
+export type SimMode = 'practice' | 'exam';
+
+export type ExamStatus = 'ready' | 'running' | 'passed' | 'failed';
+
+export interface ExamEvent {
+  id: number;
+  timeSec: number;
+  stationId: string;
+  delta: number; // 0 for pass/info, negative for deductions
+  reasonVi: string;
+  reasonEn: string;
+  kind: 'pass' | 'deduct' | 'disqualify' | 'info';
+}
+
+export interface EmergencyState {
+  active: boolean;
+  triggeredInRun: boolean;
+  hazardActivated: boolean;
+  stoppedInTime: boolean;
+  remainingSec: number;
+  holdSec: number;
+}
+
+export interface ExamSnapshot {
+  mode: SimMode;
+  status: ExamStatus;
+  score: number;
+  elapsedSec: number;
+  maxTimeSec: number;
+  currentStepIndex: number;
+  completedStations: string[];
+  promptVi: string;
+  promptEn: string;
+  events: ExamEvent[];
+  emergency: EmergencyState;
+}
+
 export interface WheelContactInfo {
   isInContact: boolean;
   worldX: number;
