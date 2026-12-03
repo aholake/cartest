@@ -451,28 +451,111 @@ export class SaHinhTrack {
       rampDeckMat,
     );
 
-    // Red stop line on crest of hill
+    // White horizontal stop line ("vạch dừng ngang dốc") painted flush on the uphill incline
+    const slopeT = (startX - stopLineX) / upLenX;
+    const stopY = slopeT * height;
+    const stopLineGroup = new THREE.Group();
+    stopLineGroup.position.set(stopLineX, stopY, z);
+    stopLineGroup.rotation.z = -upAngle;
+
     const stopLine = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.28, width - 0.5),
-      this.redLineMat,
+      new THREE.PlaneGeometry(0.55, width - 0.6),
+      this.whiteLineMat,
     );
     stopLine.rotation.x = -Math.PI / 2;
-    stopLine.position.set(stopLineX, height + 0.012, z);
-    this.group.add(stopLine);
+    stopLine.position.y = 0.015;
+    stopLineGroup.add(stopLine);
 
-    // Yellow safety curbs along top deck edges
+    // Subtle dashed center line leading up the incline to the stop line
+    for (let dx = 1.2; dx <= 5.2; dx += 1.8) {
+      const dash = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.95, 0.14),
+        this.whiteLineMat,
+      );
+      dash.rotation.x = -Math.PI / 2;
+      dash.position.set(dx, 0.014, 0);
+      stopLineGroup.add(dash);
+    }
+    this.group.add(stopLineGroup);
+
+    // STOP sign pole right beside the uphill stop line (like official VN Dốc cầu)
+    const stopPostMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0 });
+    const stopSignPost = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.045, 2.1, 8),
+      stopPostMat,
+    );
+    stopSignPost.position.set(stopLineX, stopY + 1.05, z - width / 2 - 0.15);
+    this.group.add(stopSignPost);
+
+    const stopCanvas = document.createElement('canvas');
+    stopCanvas.width = 128;
+    stopCanvas.height = 128;
+    const sCtx = stopCanvas.getContext('2d')!;
+    sCtx.fillStyle = '#dc2626';
+    sCtx.beginPath();
+    sCtx.arc(64, 64, 58, 0, Math.PI * 2);
+    sCtx.fill();
+    sCtx.strokeStyle = '#ffffff';
+    sCtx.lineWidth = 8;
+    sCtx.stroke();
+    sCtx.fillStyle = '#ffffff';
+    sCtx.font = 'bold 34px sans-serif';
+    sCtx.textAlign = 'center';
+    sCtx.textBaseline = 'middle';
+    sCtx.fillText('STOP', 64, 66);
+    const stopTex = new THREE.CanvasTexture(stopCanvas);
+    stopTex.colorSpace = THREE.SRGBColorSpace;
+    const stopSignBacking = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.32, 0.04, 24),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626 }),
+    );
+    stopSignBacking.rotation.z = Math.PI / 2;
+    stopSignBacking.position.set(stopLineX, stopY + 2.05, z - width / 2 - 0.15);
+    this.group.add(stopSignBacking);
+
+    const stopSignFace = new THREE.Mesh(
+      new THREE.CircleGeometry(0.32, 24),
+      new THREE.MeshBasicMaterial({ map: stopTex }),
+    );
+    stopSignFace.rotation.y = Math.PI / 2;
+    stopSignFace.position.set(stopLineX + 0.025, stopY + 2.05, z - width / 2 - 0.15);
+    this.group.add(stopSignFace);
+
+    // Yellow safety curbs along top deck edges & red/white side guardrails along ramp
     for (const side of [-1, 1]) {
+      const curbZ = z + side * (width / 2 - 0.12);
       this.addStaticDeck(
         physics,
         { x: flatLenX, y: 0.2, z: 0.24 },
         {
           x: (crestStartX + crestEndX) / 2,
           y: height + 0.08,
-          z: z + side * (width / 2 - 0.12),
+          z: curbZ,
         },
         { x: 0, y: 0, z: 0 },
         safetyCurbMat,
       );
+
+      // Sloped side rail along uphill and downhill flanks
+      const railMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        roughness: 0.5,
+      });
+      const upRail = new THREE.Mesh(
+        new THREE.BoxGeometry(upHyp, 0.1, 0.1),
+        railMat,
+      );
+      upRail.position.set((startX + crestStartX) / 2, height / 2 + 0.45, curbZ);
+      upRail.rotation.z = -upAngle;
+      this.group.add(upRail);
+
+      const downRail = new THREE.Mesh(
+        new THREE.BoxGeometry(downHyp, 0.1, 0.1),
+        railMat,
+      );
+      downRail.position.set((crestEndX + endX) / 2, height / 2 + 0.45, curbZ);
+      downRail.rotation.z = downAngle;
+      this.group.add(downRail);
     }
   }
 

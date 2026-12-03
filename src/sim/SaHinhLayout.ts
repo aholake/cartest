@@ -125,7 +125,7 @@ export const HILL_RAMP_SPEC = {
   crestEndX: -6.5,
   endX: -15.5, // Foot of hill (West side)
   height: 1.45,
-  stopLineX: -4.2,
+  stopLineX: 1.8, // Stop line painted on the uphill incline ("ngang dốc")
 };
 
 /**

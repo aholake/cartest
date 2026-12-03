@@ -114,8 +114,8 @@ export function MiniMap() {
           y1={HILL_RAMP_SPEC.z - 3.6}
           x2={HILL_RAMP_SPEC.stopLineX}
           y2={HILL_RAMP_SPEC.z + 3.6}
-          stroke="#ef4444"
-          strokeWidth={0.8}
+          stroke="#ffffff"
+          strokeWidth={1.0}
         />
 
         {/* Start & Finish Lines */}

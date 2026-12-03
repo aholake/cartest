@@ -54,8 +54,8 @@ const STATION_PROMPTS: Record<string, { vi: string; en: string }> = {
     en: '2. Pedestrian: Stop completely before the red line (clear of crosswalk)',
   },
   hill: {
-    vi: '3. Khởi hành ngang dốc: Dừng tại vạch đỉnh dốc, rồi đạp ga vượt dốc (không tụt)',
-    en: '3. Hill Start: Stop at crest line, then accelerate smoothly without rolling back',
+    vi: '3. Khởi hành ngang dốc: Dừng trước vạch trắng ngang dốc (<=50cm), rồi khởi hành trong 30s (<=4000 RPM)',
+    en: '3. Hill Start: Stop within 50cm before uphill white line, then depart in 30s (<=4000 RPM)',
   },
   wheeltrack: {
     vi: '4. Vệt bánh xe & Vuông góc: Căn bánh qua đường ray vàng và rẽ 90° tránh đè vạch',
@@ -110,6 +110,7 @@ export class ExamEngine {
   private hillDepartSec = 0;
   private hillTimePenaltyApplied = false;
   private hillRollbackPenaltyApplied = false;
+  private hillRpmPenaltyApplied = false;
   private parkHoldSec = 0;
   private parkCompleted = false;
   private railStopped = false;
@@ -175,6 +176,7 @@ export class ExamEngine {
     this.hillDepartSec = 0;
     this.hillTimePenaltyApplied = false;
     this.hillRollbackPenaltyApplied = false;
+    this.hillRpmPenaltyApplied = false;
     this.parkHoldSec = 0;
     this.parkCompleted = false;
     this.railStopped = false;
@@ -540,44 +542,82 @@ export class ExamEngine {
     soundEnabled: boolean,
     voiceEnabled: boolean,
   ): void {
-    const { x, y, z } = pose.position;
+    const { x, z } = pose.position;
     if (z > -39) return;
 
-    // Stop on crest near stopLineX (-4.2)
+    const frontBumperX = x - 2.16;
+    const stopX = HILL_RAMP_SPEC.stopLineX; // 1.8m on uphill incline
+
+    // Engine speed limit check (< 4000 RPM) while on the hill course
+    if (
+      x <= HILL_RAMP_SPEC.startX &&
+      x >= HILL_RAMP_SPEC.crestEndX &&
+      pose.rpm > 4000 &&
+      !this.hillRpmPenaltyApplied
+    ) {
+      this.hillRpmPenaltyApplied = true;
+      this.deduct(
+        'hill',
+        5,
+        'Tốc độ động cơ vượt quá 4000 vòng/phút (-5đ)',
+        'Engine exceeded 4000 RPM on hill (-5 pts)',
+        soundEnabled,
+      );
+    }
+
+    // Check stop on uphill slope relative to the white stop line
     if (
       !this.hillStopped &&
-      x <= 0.5 &&
-      x >= -4.8 &&
-      y > 1.0 &&
+      x <= HILL_RAMP_SPEC.startX - 0.5 &&
+      x >= HILL_RAMP_SPEC.crestStartX - 1.5 &&
       pose.speedKmh < 0.8
     ) {
       this.hillStopped = true;
       this.hillStopX = x;
       this.hillDepartSec = 0;
-      this.pushEvent(
-        'hill',
-        0,
-        'Dừng trên dốc đạt — Đạp ga vượt dốc!',
-        'Hill stop achieved — Accelerate over crest!',
-        'pass',
-      );
-      this.audio.playPassChime(soundEnabled);
+
+      if (frontBumperX < stopX - 0.25) {
+        this.deduct(
+          'hill',
+          5,
+          'Dừng xe quá vạch quy định ngang dốc (-5đ)',
+          'Stopped past the uphill stop line (-5 pts)',
+          soundEnabled,
+        );
+      } else if (frontBumperX > stopX + 0.65) {
+        this.deduct(
+          'hill',
+          5,
+          'Dừng xe chưa đến vạch quy định (>50cm) (-5đ)',
+          'Stopped >50cm short of uphill stop line (-5 pts)',
+          soundEnabled,
+        );
+      } else {
+        this.pushEvent(
+          'hill',
+          0,
+          'Dừng ngang dốc đạt (<=50cm) — Khởi hành trong 30s!',
+          'Uphill stop achieved (<=50cm) — Depart within 30s!',
+          'pass',
+        );
+        this.audio.playPassChime(soundEnabled);
+      }
     }
 
-    if (this.hillStopped && x > HILL_RAMP_SPEC.crestEndX - 0.5) {
+    if (this.hillStopped && frontBumperX > stopX - 0.3) {
       this.hillDepartSec += dt;
       if (this.hillDepartSec > 30 && !this.hillTimePenaltyApplied) {
         this.hillTimePenaltyApplied = true;
         this.deduct(
           'hill',
           5,
-          'Quá 30 giây chưa khởi hành qua dốc (-5đ)',
-          'Exceeded 30s to depart hill crest (-5 pts)',
+          'Quá 30 giây chưa khởi hành qua vị trí dừng (-5đ)',
+          'Exceeded 30s to cross uphill stop line (-5 pts)',
           soundEnabled,
           true,
         );
       }
-      if (x - this.hillStopX > 0.65 && !this.hillRollbackPenaltyApplied) {
+      if (x - this.hillStopX > 0.55 && !this.hillRollbackPenaltyApplied) {
         this.hillRollbackPenaltyApplied = true;
         this.deduct(
           'hill',
@@ -595,8 +635,8 @@ export class ExamEngine {
         this.deduct(
           'hill',
           25,
-          'Không dừng xe tại vạch đỉnh dốc (-25đ)',
-          'Failed to stop at hill crest line (-25 pts)',
+          'Không dừng xe tại vạch ngang dốc (-25đ)',
+          'Failed to stop at uphill stop line (-25 pts)',
           soundEnabled,
           true,
         );
