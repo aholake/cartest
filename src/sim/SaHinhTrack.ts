@@ -239,12 +239,12 @@ export class SaHinhTrack {
 
       physics.addStaticRoundedBox(
         {
-          x: Math.max(0.2, isl.w / 2 - 0.06),
-          y: 0.45,
-          z: Math.max(0.2, isl.l / 2 - 0.06),
+          x: Math.max(0.2, isl.w / 2 - 0.04),
+          y: 0.068,
+          z: Math.max(0.2, isl.l / 2 - 0.04),
         },
         r,
-        { x: isl.x, y: 0.45, z: isl.z },
+        { x: isl.x, y: 0.068, z: isl.z },
       );
     }
   }
@@ -272,17 +272,17 @@ export class SaHinhTrack {
     this.addLineRect(7.0, blockZ, 0.18, blockL - 3.6, this.redLineMat, 0.015);
     this.addLineRect(56.0, blockZ, 0.18, blockL - 3.6, this.redLineMat, 0.015);
 
-    // Non-climbable outer static curbs on West and East sides of Top-Right block
+    // Outer curb steps on West and East sides of Top-Right block
     physics.addStaticBox(
-      { x: 0.25, y: 0.45, z: blockL / 2 - 1.8 },
-      { x: 7.3, y: 0.45, z: blockZ },
+      { x: 0.25, y: 0.06, z: blockL / 2 - 1.8 },
+      { x: 7.3, y: 0.06, z: blockZ },
     );
     physics.addStaticBox(
-      { x: 0.25, y: 0.45, z: blockL / 2 - 1.8 },
-      { x: 55.7, y: 0.45, z: blockZ },
+      { x: 0.25, y: 0.06, z: blockL / 2 - 1.8 },
+      { x: 55.7, y: 0.06, z: blockZ },
     );
 
-    // Smooth S-curve asphalt ribbons & anti-climb curbs
+    // Smooth S-curve asphalt ribbons & concrete curbs
     this.buildCurvedLane(S_CURVE_B1_POINTS, 4.6, physics);
     this.buildCurvedLane(S_CURVE_C_POINTS, 5.2, physics);
   }
@@ -406,8 +406,8 @@ export class SaHinhTrack {
     this.group.add(mesh);
 
     physics.addStaticBox(
-      { x: 0.14, y: 0.45, z: len / 2 },
-      { x: cx, y: 0.45, z: cz },
+      { x: 0.14, y: 0.06, z: len / 2 },
+      { x: cx, y: 0.06, z: cz },
       { x: 0, y: yaw, z: 0 },
     );
   }
@@ -838,26 +838,78 @@ export class SaHinhTrack {
     this.addLineRect(ACCEL_ZONE_SPEC.startX, ACCEL_ZONE_SPEC.z, 0.24, 7.2, this.redLineMat, 0.015);
     this.addLineRect(ACCEL_ZONE_SPEC.endX, ACCEL_ZONE_SPEC.z, 0.24, 7.2, this.redLineMat, 0.015);
 
-    // Painted directional arrows (0 = North -Z, PI/2 = West -X, PI = South +Z, -PI/2 = East +X)
+    // Straight lane arrows (0 = North -Z, PI/2 = West -X, PI = South +Z, -PI/2 = East +X)
     const arrows: Array<[number, number, number]> = [
       [-18.0, 44.0, -Math.PI / 2], // Start -> Pedestrian (+X)
-      [42.0, 44.0, -Math.PI / 2], // After hill -> BR corner (+X)
-      [60.5, 30.0, 0], // East straight -> Bài 4 (-Z)
-      [42.0, 15.6, Math.PI / 2], // Bài 4 Vệt bánh xe (-X)
-      [24.5, 23.0, Math.PI], // Bài 4 middle vertical (+Z)
-      [14.0, 30.9, Math.PI / 2], // Bài 4 exit (-X)
-      [2.8, 22.0, 0], // South arm -> Ngã tư (-Z)
-      [2.8, -22.0, 0], // North arm -> Top (+Z? wait: 0 = North -Z!)
-      [-2.8, -22.0, Math.PI], // North arm return -> Ngã tư (+Z)
+      [41.0, 44.0, -Math.PI / 2], // After hill -> BR corner (+X)
+      [60.5, 34.0, 0], // East straight -> Bài 4 (-Z)
+      [51.0, 15.6, Math.PI / 2], // Bài 4 Vệt bánh xe entry (-X)
+      [24.5, 22.0, Math.PI], // Bài 4 middle vertical (+Z)
+      [14.5, 30.9, Math.PI / 2], // Bài 4 exit (-X)
+      [2.8, 20.0, 0], // South arm -> Ngã tư (-Z)
+      [2.8, 11.5, 0], // Ngã tư pass 1 straight (-Z)
+      [2.8, -22.0, 0], // North arm NB -> Bài 6 (-Z)
+      [11.0, -42.2, -Math.PI / 2], // Top straight -> Bài 6 (+X)
       [26.0, -2.8, Math.PI / 2], // East arm upper -> Ngã tư (-X)
-      [26.0, 2.8, -Math.PI / 2], // East arm lower -> East straight (+X)
-      [-20.0, -2.8, Math.PI / 2], // West arm -> 7a Ghép dọc (-X)
-      [-60.5, -22.0, 0], // West straight up to 7b (-Z)
-      [60.5, -33.0, 0], // East straight up past Railway (-Z)
-      [32.0, -44.0, Math.PI / 2], // Top straight -> 9 Accel (-X)
+      [11.5, -2.8, Math.PI / 2], // Ngã tư pass 2 straight (-X)
+      [-18.0, -2.8, Math.PI / 2], // West arm -> 7a Ghép dọc (-X)
+      [-47.0, -2.8, Math.PI / 2], // West arm after 7a (-X)
+      [-58.5, -22.0, 0], // West straight inner lane NB -> 7b (-Z)
+      [-18.0, -42.2, -Math.PI / 2], // From 7b -> Ngã 3 (+X)
+      [-2.8, -23.0, Math.PI], // North arm SB -> Ngã tư (+Z)
+      [26.0, 2.8, -Math.PI / 2], // East arm lower -> Bài 8 (+X)
+      [46.0, 2.8, -Math.PI / 2], // East arm lower -> East straight (+X)
+      [60.5, -8.0, 0], // East straight -> Railway (-Z)
+      [60.5, -33.0, 0], // East straight past Railway (-Z)
+      [32.0, -45.2, Math.PI / 2], // Top straight -> 9 Accel (-X)
+      [6.0, -45.5, Math.PI / 2], // Top straight WB past Ngã 3 (-X)
+      [-20.0, -45.5, Math.PI / 2], // Top straight WB past 7b (-X)
+      [-45.0, -45.5, Math.PI / 2], // Top straight WB -> TL corner (-X)
+      [-62.5, -22.0, Math.PI], // West straight outer lane SB -> Finish (+Z)
+      [-62.5, 16.0, Math.PI], // West straight SB -> BL corner (+Z)
     ];
     for (const [ax, az, rot] of arrows) {
       this.addPaintedArrow(ax, az, rot);
+    }
+
+    // Curved 90-degree turn arrows right before every junction & corner
+    const curvedArrows: Array<[number, number, number, 'left' | 'right']> = [
+      [59.5, 44.0, -Math.PI / 2, 'left'], // BR corner -> East straight (-Z)
+      [60.5, 16.4, 0, 'left'], // East straight -> Bài 4 (-X)
+      [25.5, 15.6, Math.PI / 2, 'left'], // Bài 4 upper-left -> middle leg (+Z)
+      [24.5, 30.0, Math.PI, 'right'], // Bài 4 bottom corner -> exit leg (-X)
+      [4.2, 30.9, Math.PI / 2, 'right'], // Bài 4 exit -> South arm (-Z)
+      [2.8, -41.4, 0, 'right'], // North arm top -> Bài 6 approach (+X)
+      [17.2, -42.2, -Math.PI / 2, 'right'], // Top straight -> Bài 6 entry (+Z)
+      [16.0, -3.6, Math.PI, 'right'], // Bài 6 B1 exit -> East arm (-X)
+      [36.0, -3.6, Math.PI, 'right'], // Bài 6 C exit -> East arm (-X)
+      [-58.0, -2.8, Math.PI / 2, 'right'], // West arm end -> West straight (-Z)
+      [-58.5, -41.4, 0, 'right'], // TL corner -> Top straight (+X to 7b)
+      [-3.6, -42.2, -Math.PI / 2, 'right'], // Ngã 3 after 7b -> North arm (+Z)
+      [-2.8, -11.6, Math.PI, 'left'], // Ngã tư pass 3 stop -> East arm (+X)
+      [59.5, 2.8, -Math.PI / 2, 'left'], // East arm end -> Railway straight (-Z)
+      [60.5, -43.2, 0, 'left'], // TR corner -> Top straight (-X to 9 Accel)
+      [-61.8, -45.5, Math.PI / 2, 'left'], // TL corner -> West straight (+Z to Finish)
+      [-62.5, 43.2, Math.PI, 'left'], // BL corner -> Finish straight (+X)
+    ];
+    for (const [cx, cz, rot, dir] of curvedArrows) {
+      this.addCurvedTurnArrow(cx, cz, rot, dir);
+    }
+
+    // Stenciled asphalt station labels at key approach points
+    const floorLabels: Array<[number, number, number, string, string]> = [
+      [60.5, 25.0, 0, 'BÀI 4', '#facc15'],
+      [2.8, 15.8, 0, 'NGÃ TƯ', '#f8fafc'],
+      [18.0, -37.2, Math.PI, 'BÀI 6', '#facc15'],
+      [-37.75, -7.4, 0, '7A DỌC', '#38bdf8'],
+      [-31.5, -39.2, Math.PI, '7B NGANG', '#38bdf8'],
+      [-2.8, -15.4, Math.PI, 'RẼ TRÁI', '#facc15'],
+      [60.5, -13.0, 0, 'ĐƯỜNG SẮT', '#f87171'],
+      [52.0, -44.2, Math.PI / 2, 'TĂNG TỐC', '#f87171'],
+      [-62.5, 36.2, Math.PI, 'VỀ ĐÍCH', '#4ade80'],
+    ];
+    for (const [lx, lz, rot, text, color] of floorLabels) {
+      this.addFloorLabel(lx, lz, rot, text, color);
     }
   }
 
@@ -939,6 +991,109 @@ export class SaHinhTrack {
     g.add(head);
 
     this.group.add(g);
+  }
+
+  private addCurvedTurnArrow(
+    x: number,
+    z: number,
+    rotY: number,
+    turnDir: 'left' | 'right',
+  ): void {
+    const hw = 0.2;
+    const radius = 1.05;
+    const cy = -0.3;
+    const headCenterY = cy + radius; // 0.75
+    const rInner = radius - hw;
+    const rOuter = radius + hw;
+    const neckEnd = 1.55;
+    const tipX = 2.65;
+    const wingHalf = 0.62;
+    const arcSegs = 8;
+
+    const rightPts: Array<[number, number]> = [
+      [-hw, -1.65],
+      [hw, -1.65],
+      [hw, cy],
+    ];
+    for (let i = 1; i <= arcSegs; i++) {
+      const a = Math.PI - (i / arcSegs) * (Math.PI / 2);
+      rightPts.push([radius + rInner * Math.cos(a), cy + rInner * Math.sin(a)]);
+    }
+    rightPts.push(
+      [neckEnd, headCenterY - hw],
+      [neckEnd, headCenterY - wingHalf],
+      [tipX, headCenterY],
+      [neckEnd, headCenterY + wingHalf],
+      [neckEnd, headCenterY + hw],
+    );
+    for (let i = 0; i <= arcSegs; i++) {
+      const a = Math.PI / 2 + (i / arcSegs) * (Math.PI / 2);
+      rightPts.push([radius + rOuter * Math.cos(a), cy + rOuter * Math.sin(a)]);
+    }
+
+    const pts =
+      turnDir === 'right'
+        ? rightPts
+        : rightPts.map(([px, py]): [number, number] => [-px, py]).reverse();
+
+    const shape = new THREE.Shape();
+    pts.forEach(([px, py], idx) => {
+      if (idx === 0) shape.moveTo(px, py);
+      else shape.lineTo(px, py);
+    });
+    shape.closePath();
+
+    const geo = new THREE.ShapeGeometry(shape);
+    geo.rotateX(-Math.PI / 2);
+
+    const mesh = new THREE.Mesh(geo, this.whiteLineMat);
+    mesh.position.set(x, 0.017, z);
+    mesh.rotation.y = rotY;
+    this.group.add(mesh);
+  }
+
+  private addFloorLabel(
+    x: number,
+    z: number,
+    rotY: number,
+    text: string,
+    color: string,
+  ): void {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 160;
+    const ctx = canvas.getContext('2d')!;
+
+    ctx.clearRect(0, 0, 512, 160);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(16, 16, 480, 128, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.font = 'bold 64px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 84);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+    });
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 1.2), mat);
+    label.rotation.x = -Math.PI / 2;
+
+    const grp = new THREE.Group();
+    grp.position.set(x, 0.016, z);
+    grp.rotation.y = rotY;
+    grp.add(label);
+    this.group.add(grp);
   }
 
   private buildRoadSigns(): void {

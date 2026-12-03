@@ -11,12 +11,15 @@ import type {
 import type { AudioEngine } from './AudioEngine';
 import {
   ACCEL_ZONE_SPEC,
+  GREEN_ISLANDS,
   HILL_RAMP_SPEC,
   PARKING_BAYS,
   RAILWAY_SPEC,
   S_CURVE_B1_POINTS,
+  S_CURVE_C_POINTS,
   WHEEL_TRACK_X_RANGE,
   WHEEL_TRACK_Z,
+  type Point2D,
 } from './SaHinhLayout';
 import type { TrackSignalState } from './SaHinhTrack';
 import type { VehiclePose } from './VehiclePhysics';
@@ -99,6 +102,7 @@ const STATION_PROMPTS: Record<string, { vi: string; en: string }> = {
 export class ExamEngine {
   private readonly audio: AudioEngine;
   private readonly sCurveSamples: THREE.Vector2[] = [];
+  private readonly sCurveCSamples: THREE.Vector2[] = [];
 
   private mode: SimMode = 'practice';
   private status: ExamStatus = 'running';
@@ -128,6 +132,7 @@ export class ExamEngine {
   private accelMaxSpeed = 0;
 
   private linePenaltyCooldown = 0;
+  private curbPenaltyCooldown = 0;
   private wasInsideIntersection = false;
   private intersectionStaySec = 0;
   private intersectionTimeoutPenalty = false;
@@ -142,19 +147,20 @@ export class ExamEngine {
   };
   private emergencyRandomStep = 5;
 
-  constructor(audio: AudioEngine) {
-    this.audio = audio;
-
+  private sampleCurvePoints(pts: Point2D[]): THREE.Vector2[] {
     const curve = new THREE.CatmullRomCurve3(
-      S_CURVE_B1_POINTS.map((p) => new THREE.Vector3(p.x, 0, p.z)),
+      pts.map((p) => new THREE.Vector3(p.x, 0, p.z)),
       false,
       'catmullrom',
       0.5,
     );
-    const pts = curve.getPoints(48);
-    for (const p of pts) {
-      this.sCurveSamples.push(new THREE.Vector2(p.x, p.z));
-    }
+    return curve.getPoints(48).map((p) => new THREE.Vector2(p.x, p.z));
+  }
+
+  constructor(audio: AudioEngine) {
+    this.audio = audio;
+    this.sCurveSamples.push(...this.sampleCurvePoints(S_CURVE_B1_POINTS));
+    this.sCurveCSamples.push(...this.sampleCurvePoints(S_CURVE_C_POINTS));
   }
 
   reset(
@@ -193,6 +199,7 @@ export class ExamEngine {
     this.accelMaxSpeed = 0;
 
     this.linePenaltyCooldown = 0;
+    this.curbPenaltyCooldown = 0;
     this.wasInsideIntersection = false;
     this.intersectionStaySec = 0;
     this.intersectionTimeoutPenalty = false;
@@ -281,6 +288,9 @@ export class ExamEngine {
     if (this.linePenaltyCooldown > 0) {
       this.linePenaltyCooldown = Math.max(0, this.linePenaltyCooldown - dt);
     }
+    if (this.curbPenaltyCooldown > 0) {
+      this.curbPenaltyCooldown = Math.max(0, this.curbPenaltyCooldown - dt);
+    }
 
     if (this.mode === 'exam' && this.elapsedSec >= this.maxTimeSec) {
       this.deduct(
@@ -312,6 +322,12 @@ export class ExamEngine {
     this.checkIntersectionSignals(dt, pose, signals, soundEnabled);
 
     const stationId = EXAM_STATION_ORDER[this.currentStepIndex];
+    if (
+      this.checkCurbMount(pose, stationId, lang, soundEnabled, voiceEnabled)
+    ) {
+      return this.getSnapshot();
+    }
+
     switch (stationId) {
       case 'start':
         this.stepStart(pose, turnSignal, lang, soundEnabled, voiceEnabled);
@@ -728,14 +744,158 @@ export class ExamEngine {
   }
 
   private minDistToSCurve(px: number, pz: number): number {
+    return this.minDistToSamples(px, pz, this.sCurveSamples);
+  }
+
+  private minDistToSamples(
+    px: number,
+    pz: number,
+    samples: THREE.Vector2[],
+  ): number {
     let bestSq = Infinity;
-    for (const s of this.sCurveSamples) {
+    for (const s of samples) {
       const dx = px - s.x;
       const dz = pz - s.y;
       const dSq = dx * dx + dz * dz;
       if (dSq < bestSq) bestSq = dSq;
     }
     return Math.sqrt(bestSq);
+  }
+
+  private signedDistRoundedRect(
+    px: number,
+    pz: number,
+    cx: number,
+    cz: number,
+    w: number,
+    l: number,
+    radius: number,
+  ): number {
+    const r = Math.min(radius, w * 0.42, l * 0.42);
+    const dx = Math.abs(px - cx) - (w / 2 - r);
+    const dz = Math.abs(pz - cz) - (l / 2 - r);
+    return (
+      Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) +
+      Math.min(Math.max(dx, dz), 0) -
+      r
+    );
+  }
+
+  private expectedHillDeckY(x: number): number {
+    const { startX, crestStartX, crestEndX, endX, height } = HILL_RAMP_SPEC;
+    if (x <= startX || x >= endX) return 0;
+    if (x < crestStartX) {
+      return ((x - startX) / (crestStartX - startX)) * height;
+    }
+    if (x <= crestEndX) return height;
+    return ((endX - x) / (endX - crestEndX)) * height;
+  }
+
+  private isWheelOnCurb(wx: number, wy: number, wz: number): boolean {
+    if (Math.abs(wx) > 65.85 || Math.abs(wz) > 48.85) {
+      return true;
+    }
+
+    const onRampBand =
+      wx >= HILL_RAMP_SPEC.startX - 0.15 &&
+      wx <= HILL_RAMP_SPEC.endX + 0.15 &&
+      Math.abs(wz - HILL_RAMP_SPEC.z) <= HILL_RAMP_SPEC.width / 2 + 0.35;
+
+    if (onRampBand) {
+      if (Math.abs(wz - HILL_RAMP_SPEC.z) > HILL_RAMP_SPEC.width / 2 - 0.28) {
+        return true;
+      }
+      if (wy > this.expectedHillDeckY(wx) + 0.09) {
+        return true;
+      }
+    } else if (wy > 0.075) {
+      return true;
+    }
+
+    for (const isl of GREEN_ISLANDS) {
+      const r = Math.min(2.2, isl.w * 0.32, isl.l * 0.32);
+      if (
+        this.signedDistRoundedRect(wx, wz, isl.x, isl.z, isl.w, isl.l, r) <=
+        -0.02
+      ) {
+        return true;
+      }
+    }
+
+    const sCurveLawnDist = this.signedDistRoundedRect(
+      wx,
+      wz,
+      31.5,
+      -23.3,
+      49.0,
+      33.0,
+      2.2,
+    );
+    if (sCurveLawnDist <= -0.15) {
+      const distB1 = this.minDistToSamples(wx, wz, this.sCurveSamples);
+      const distC = this.minDistToSamples(wx, wz, this.sCurveCSamples);
+      if (distB1 > 2.48 && distC > 2.78) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private checkCurbMount(
+    pose: VehiclePose,
+    stationId: string,
+    lang: Language,
+    soundEnabled: boolean,
+    voiceEnabled: boolean,
+  ): boolean {
+    const mounted = pose.wheelContacts.some(
+      (wc) =>
+        wc.isInContact && this.isWheelOnCurb(wc.worldX, wc.worldY, wc.worldZ),
+    );
+    if (!mounted) return false;
+
+    if (this.mode === 'exam') {
+      this.score = 0;
+      this.status = 'failed';
+      this.pushEvent(
+        stationId,
+        0,
+        'Xe leo lề — Truất quyền thi ngay lập tức!',
+        'Mounted the curb (Leo lề) — Exam failed immediately!',
+        'disqualify',
+      );
+      this.audio.playDeductAlert(soundEnabled, true);
+      this.audio.speakCue(
+        lang === 'vi'
+          ? 'Xe leo lề! Truất quyền thi, bài thi kết thúc.'
+          : 'Curb mounted! Exam failed immediately.',
+        lang,
+        voiceEnabled,
+      );
+      return true;
+    }
+
+    if (this.curbPenaltyCooldown <= 0) {
+      this.curbPenaltyCooldown = 2.6;
+      this.deduct(
+        stationId,
+        25,
+        'Xe leo lề! (-25đ — Thi thật sẽ TRUẤT QUYỀN THI NGAY)',
+        'Mounted curb (Leo lề)! (-25 pts — Instant fail in Exam Mode)',
+        soundEnabled,
+        true,
+      );
+      this.audio.speakCue(
+        lang === 'vi'
+          ? 'Cảnh báo: Xe leo lề! Thi thật sẽ bị truất quyền thi ngay.'
+          : 'Warning: Curb mounted! Instant exam fail in Exam Mode.',
+        lang,
+        voiceEnabled,
+      );
+    }
+
+    return false;
   }
 
   private stepParkingVertical(
