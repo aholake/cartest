@@ -135,6 +135,7 @@ export class ExamEngine {
   private wasInsideIntersection = false;
   private intersectionStaySec = 0;
   private intersectionTimeoutPenalty = false;
+  private resultReported = false;
 
   private emergency: EmergencyState = {
     active: false,
@@ -172,6 +173,7 @@ export class ExamEngine {
     this.status = 'running';
     this.score = 100;
     this.elapsedSec = 0;
+    this.resultReported = false;
 
     const idx = EXAM_STATION_ORDER.indexOf(
       spawnId as (typeof EXAM_STATION_ORDER)[number],
@@ -287,6 +289,8 @@ export class ExamEngine {
       this.linePenaltyCooldown = Math.max(0, this.linePenaltyCooldown - dt);
     }
 
+    const stationId = EXAM_STATION_ORDER[this.currentStepIndex];
+
     if (this.mode === 'exam' && this.elapsedSec >= this.maxTimeSec) {
       this.deduct(
         'time',
@@ -297,6 +301,7 @@ export class ExamEngine {
         true,
       );
       this.status = 'failed';
+      this.reportResultOnce(stationId, 'time_limit', lang);
       return this.getSnapshot();
     }
 
@@ -316,7 +321,6 @@ export class ExamEngine {
 
     this.checkIntersectionSignals(dt, pose, signals, soundEnabled);
 
-    const stationId = EXAM_STATION_ORDER[this.currentStepIndex];
     if (
       this.checkCurbMount(pose, stationId, lang, soundEnabled, voiceEnabled)
     ) {
@@ -376,6 +380,7 @@ export class ExamEngine {
 
     if (this.mode === 'exam' && this.score < 80 && this.status === 'running') {
       this.status = 'failed';
+      this.reportResultOnce(stationId, 'score_below_80', lang);
       this.pushEvent(
         stationId,
         0,
@@ -872,6 +877,7 @@ export class ExamEngine {
 
     this.score = 0;
     this.status = 'failed';
+    this.reportResultOnce(stationId, 'curb_mount', lang);
     this.pushEvent(
       stationId,
       0,
@@ -1116,6 +1122,11 @@ export class ExamEngine {
       if (this.mode === 'exam') {
         this.status = this.score >= 80 ? 'passed' : 'failed';
         const passed = this.status === 'passed';
+        this.reportResultOnce(
+          'finish',
+          passed ? 'passed' : 'score_below_80',
+          lang,
+        );
         this.pushEvent(
           'finish',
           0,
@@ -1145,6 +1156,7 @@ export class ExamEngine {
         );
       } else {
         this.status = 'passed';
+        this.reportResultOnce('finish', 'practice_complete', lang);
         this.pushEvent(
           'finish',
           0,
@@ -1189,6 +1201,37 @@ export class ExamEngine {
         voiceEnabled,
       );
     }
+  }
+
+  private reportResultOnce(
+    station: string,
+    reason:
+      | 'passed'
+      | 'practice_complete'
+      | 'curb_mount'
+      | 'score_below_80'
+      | 'time_limit',
+    lang: Language,
+  ): void {
+    if (this.resultReported || typeof window === 'undefined') return;
+    this.resultReported = true;
+
+    const payload = {
+      mode: this.mode,
+      status: this.status,
+      score: Math.round(this.score),
+      station,
+      reason,
+      elapsedSec: Math.min(7200, Math.max(0, Math.round(this.elapsedSec))),
+      lang,
+    };
+
+    void fetch('/api/score', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {});
   }
 
   private deduct(
