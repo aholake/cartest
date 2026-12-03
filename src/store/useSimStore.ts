@@ -71,8 +71,8 @@ export const INITIAL_EXAM: ExamSnapshot = {
   maxTimeSec: 1080,
   currentStepIndex: 0,
   completedStations: [],
-  promptVi: 'Bật xi-nhan trái (Q), nhả phanh tay (Space) và qua vạch Xuất phát',
-  promptEn: 'Turn on left signal (Q), release handbrake (Space) & cross Start line',
+  promptVi: '1. Xuất phát: Bật xi-nhan trái (Q), vào số D (4), nhả phanh tay (Space) & qua vạch',
+  promptEn: '1. Start: Turn on left signal (Q), shift to D (4), release handbrake (Space) & cross line',
   events: [],
   emergency: {
     active: false,
@@ -88,7 +88,7 @@ const INITIAL_TELEMETRY: VehicleTelemetry = {
   speedKmh: 0,
   signedSpeedKmh: 0,
   rpm: 800,
-  gear: 'D',
+  gear: 'P',
   steeringAngle: 0,
   throttle: 0,
   brake: 0,
@@ -96,8 +96,8 @@ const INITIAL_TELEMETRY: VehicleTelemetry = {
   turnSignal: 'none',
   signalBlinkOn: false,
   slopePitchDeg: 0,
-  position: { x: 49.5, y: 0.72, z: -45 },
-  headingDeg: 90,
+  position: { x: -36.0, y: 0.72, z: 44.0 },
+  headingDeg: 270,
   signalPhase: { ns: 'green', ew: 'red' },
   wheelContacts: [
     { isInContact: true, worldX: 0, worldY: 0, worldZ: 0 },
@@ -110,7 +110,7 @@ const INITIAL_TELEMETRY: VehicleTelemetry = {
 export const useSimStore = create<SimStoreState>((set) => ({
   language: 'vi',
   cameraMode: 'first',
-  gear: 'D',
+  gear: 'P',
   handbrake: true,
   turnSignal: 'none',
   telemetry: INITIAL_TELEMETRY,
@@ -171,6 +171,7 @@ export const useSimStore = create<SimStoreState>((set) => ({
 
   triggerReset: () =>
     set((s) => ({
+      gear: s.activeSpawnId === 'start' ? 'P' : s.gear,
       handbrake: true,
       turnSignal: 'none',
       resetCounter: s.resetCounter + 1,
@@ -182,6 +183,7 @@ export const useSimStore = create<SimStoreState>((set) => ({
     set((s) => ({
       simMode: 'practice',
       activeSpawnId,
+      gear: activeSpawnId === 'start' ? 'P' : 'D',
       handbrake: true,
       turnSignal: 'none',
       resetCounter: s.resetCounter + 1,
@@ -192,7 +194,7 @@ export const useSimStore = create<SimStoreState>((set) => ({
     set((s) => ({
       simMode: 'exam',
       activeSpawnId: 'start',
-      gear: 'D',
+      gear: 'P',
       handbrake: true,
       turnSignal: 'none',
       resetCounter: s.resetCounter + 1,
@@ -202,6 +204,7 @@ export const useSimStore = create<SimStoreState>((set) => ({
   switchToPracticeMode: () =>
     set((s) => ({
       simMode: 'practice',
+      gear: s.activeSpawnId === 'start' ? 'P' : 'D',
       handbrake: true,
       turnSignal: 'none',
       resetCounter: s.resetCounter + 1,

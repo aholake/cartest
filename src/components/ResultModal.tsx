@@ -1,4 +1,5 @@
 import { Award, RotateCcw, Wrench, XCircle } from 'lucide-react';
+import { EXAM_STATION_ORDER } from '../sim/ExamEngine';
 import { useSimStore } from '../store/useSimStore';
 
 function formatTime(sec: number): string {
@@ -80,7 +81,7 @@ export function ResultModal() {
               {isVi ? 'Bài đã qua' : 'Stations'}
             </div>
             <div className="mt-0.5 font-mono text-2xl font-black text-sky-400">
-              {exam.completedStations.length}/10
+              {exam.completedStations.length}/{EXAM_STATION_ORDER.length}
             </div>
           </div>
         </div>

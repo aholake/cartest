@@ -5,7 +5,7 @@ export interface Point2D {
 
 export interface SpawnPreset {
   id: string;
-  number: number;
+  number: string;
   labelVi: string;
   labelEn: string;
   x: number;
@@ -30,243 +30,237 @@ export interface TrafficLightSpec {
 }
 
 /**
- * Master coordinate layout for the standard Vietnam "Sơ đồ thi thực hành trên sân"
- * scaled to 144m (X: -72..+72) x 108m (Z: -54..+54).
- *
- * Orientation:
- *   -Z = North (Top of diagram: Xuất phát -> Dốc cầu)
- *   +Z = South (Bottom of diagram: Tăng tốc độ)
- *   -X = West  (Left of diagram: Vệt bánh xe, Đường vòng quanh co, Đường sắt)
- *   +X = East  (Right of diagram: Xuất phát, Kết thúc, Ghép xe)
+ * Master coordinate layout (144m x 108m, X: -72..+72, Z: -54..+54)
+ * matching the real-world 4-quadrant satellite layout & user diagrams:
+ *   - Bottom-Left: Admin area, 1. Xuất phát (→), 2. Người đi bộ, 3. Dốc cầu, 10. Kết thúc
+ *   - Bottom-Right: Simplified 4. Vệt bánh xe & Đường vuông góc (Z-corridor)
+ *   - Center: 5. Ngã tư có tín hiệu đèn
+ *   - Top-Right: 6. Đường vòng quanh co (S-curves)
+ *   - Top-Left: Simplified 7a. Ghép dọc (bottom) & 7b. Ghép ngang (top)
+ *   - East Perimeter: 8. Giao đường sắt (↑)
+ *   - Top Straight: 9. Tăng tốc độ (←) -> Top-Left -> West edge (↓) -> Finish
  */
 export const MAP_WIDTH = 144;
 export const MAP_HEIGHT = 108;
 
 /**
- * Raised green islands with concrete curbs, matching the standard Sa Hinh layout.
- * Lower-left quadrant (S-curve islands) is generated procedurally around S_CURVE_B1_POINTS / S_CURVE_C_POINTS.
+ * Raised green islands with rounded corners and anti-climb concrete curbs.
+ * Top-Right (6. Đường vòng quanh co) is built separately as a curved grass block.
  */
 export const GREEN_ISLANDS: RectArea[] = [
-  // Top-right pocket: separates Start straight (Z=-45) from Finish lane (Z=-21)
-  { x: 32.0, z: -33.0, w: 52.0, l: 15.0 },
-  // Top-right pocket: separates Finish lane (Z=-21) from East arm (Z=0)
-  { x: 32.0, z: -11.0, w: 52.0, l: 11.0 },
+  // Top-Left Quadrant (Khu 7): leaves 7a Ghép dọc (-40.5..-35.0, Z:-16.5..-6.8)
+  // and 7b Ghép ngang (-40.5..-22.5, Z:-39.8..-32.5) cleanly open
+  { x: -48.0, z: -23.3, w: 15.0, l: 33.0 }, // TL-LeftWall (X:-55.5..-40.5)
+  { x: -31.5, z: -24.5, w: 18.0, l: 16.0 }, // TL-CenterCore (X:-40.5..-22.5, Z:-32.5..-16.5)
+  { x: -21.0, z: -19.65, w: 28.0, l: 25.7 }, // TL-RightWall (X:-35.0..-7.0, Z:-32.5..-6.8)
+  { x: -14.75, z: -36.15, w: 15.5, l: 7.3 }, // TL-TopRight (X:-22.5..-7.0, Z:-39.8..-32.5)
 
-  // Upper-left quadrant: around Station 4 (B1/B2 Vệt bánh xe & 90° + Hạng C)
-  { x: -32.5, z: -37.55, w: 52.0, l: 5.9 },
-  { x: -17.25, z: -29.2, w: 21.5, l: 10.8 },
-  { x: -46.15, z: -21.7, w: 24.7, l: 15.4 },
-  { x: -17.4, z: -16.1, w: 21.2, l: 4.2 },
-  { x: -34.0, z: -6.7, w: 49.0, l: 3.0 },
+  // Bottom-Right Quadrant (Simplified Bài 4 Z-corridor per user diagram)
+  { x: 31.5, z: 9.9, w: 49.0, l: 6.2 }, // BR-TopBar (X:+7..+56, Z:+6.8..+13.0)
+  { x: 14.25, z: 20.5, w: 14.5, l: 15.0 }, // BR-LeftBlock (X:+7..+21.5, Z:+13.0..+28.0)
+  { x: 41.75, z: 26.0, w: 28.5, l: 15.6 }, // BR-RightBlock (X:+27.5..+56, Z:+18.2..+33.8)
+  { x: 31.5, z: 36.8, w: 49.0, l: 6.0 }, // BR-BottomBar (X:+7..+56, Z:+33.8..+39.8)
 
-  // Lower-right quadrant: Hạng C bay framing (X: +5.5..+34.5)
-  { x: 9.5, z: 22.75, w: 8.0, l: 34.5 },
-  { x: 24.0, z: 9.25, w: 21.0, l: 7.5 },
-  { x: 31.75, z: 26.5, w: 5.5, l: 27.0 },
-
-  // Lower-right quadrant: Hạng B1/B2 parking bays (X: +42.5..+58)
-  { x: 50.25, z: 9.5, w: 15.5, l: 8.0 },
-  { x: 46.5, z: 23.0, w: 8.0, l: 9.0 },
-  { x: 50.25, z: 36.25, w: 15.5, l: 7.5 },
-  { x: 54.25, z: 16.5, w: 7.5, l: 6.0 },
-  { x: 54.25, z: 29.5, w: 7.5, l: 6.0 },
+  // Bottom-Left Quadrant: green oval above Admin buildings & Start/Finish straight
+  { x: -30.5, z: 13.4, w: 47.0, l: 13.2 }, // BL-Oval (X:-54..-7, Z:+6.8..+20.0)
 ];
 
 /**
- * B1/B2 S-Curve centerline points (Station 6: Đường vòng quanh co).
- * Enters from the West arm (Z = +3, X = -14) winding smoothly through the
- * bottom-left quadrant and exiting onto the lower-middle lane (Z = +37, X = -26).
+ * Station 6 (Top-Right): Đường vòng quanh co (S-Curve B1/B2 & C).
+ * Enters from Top straight (Z = -39.8) heading South, exits onto East arm (Z = -3.0).
  */
 export const S_CURVE_B1_POINTS: Point2D[] = [
-  { x: -13.5, z: 4.5 },
-  { x: -14.5, z: 12.5 },
-  { x: -23.5, z: 17.5 },
-  { x: -30.5, z: 23.0 },
-  { x: -24.5, z: 30.5 },
-  { x: -22.5, z: 38.5 },
+  { x: 18.0, z: -39.8 },
+  { x: 17.5, z: -33.0 },
+  { x: 26.5, z: -27.5 },
+  { x: 25.5, z: -20.5 },
+  { x: 15.5, z: -15.5 },
+  { x: 16.0, z: -7.5 },
 ];
 
-/**
- * Wider Hạng C S-curve beside B1/B2 (rendered for map completeness).
- */
 export const S_CURVE_C_POINTS: Point2D[] = [
-  { x: -34.0, z: 4.5 },
-  { x: -36.5, z: 13.0 },
-  { x: -46.5, z: 18.5 },
-  { x: -50.5, z: 26.5 },
-  { x: -42.5, z: 33.5 },
-  { x: -41.5, z: 39.5 },
+  { x: 36.5, z: -39.8 },
+  { x: 36.0, z: -32.5 },
+  { x: 47.0, z: -26.5 },
+  { x: 46.0, z: -19.0 },
+  { x: 35.5, z: -14.0 },
+  { x: 36.0, z: -7.5 },
 ];
 
 /**
- * Station 4 (B1/B2): Vệt bánh xe & Đường hẹp vuông góc centerline.
- * Enters from top-left perimeter heading East at Z = -32, makes two 90-degree
- * turns (North/South zig-zag), and exits South into the center corridor.
+ * Station 4 (Bottom-Right): Vệt bánh xe & Đường hẹp vuông góc (simplified Z-corridor).
  */
-export const RIGHT_ANGLE_B1_CORRIDOR: Array<{ x1: number; z1: number; x2: number; z2: number; width: number }> = [
-  // Wheel-track horizontal entry (Eastbound)
-  { x1: -59, z1: -32, x2: -29, z2: -32, width: 4.2 },
-  // 90° Left (Northbound)
-  { x1: -31, z1: -34, x2: -31, z2: -19, width: 4.2 },
-  // 90° Right (Eastbound)
-  { x1: -33, z1: -21, x2: -2, z2: -21, width: 4.2 },
-  // 90° Right (Southbound into Ngã tư North arm)
-  { x1: -4, z1: -23, x2: -4, z2: -9, width: 4.6 },
-];
+export const WHEEL_TRACK_Z = 15.6;
+export const WHEEL_TRACK_X_RANGE = { min: 31.0, max: 48.0 };
 
 /**
- * Station 3: Dốc cầu (Slope ramp) along top straight (X: +8 -> -24, Z = -45).
+ * Station 3: Dốc cầu (Slope ramp) along bottom straight (Z = +44.0), heading East (+X).
  */
 export const HILL_RAMP_SPEC = {
-  z: -45,
+  z: 44.0,
   width: 7.4,
-  startX: 8.5, // Foot of hill (East side)
-  crestStartX: -0.5,
-  crestEndX: -6.5,
-  endX: -15.5, // Foot of hill (West side)
+  startX: 7.5, // Foot of uphill slope (West side)
+  crestStartX: 16.5,
+  crestEndX: 22.5,
+  endX: 31.5, // Foot of downhill slope (East side)
   height: 1.45,
-  stopLineX: 1.8, // Stop line painted on the uphill incline ("ngang dốc")
+  stopLineX: 14.2, // Wide white stop line on the uphill incline ("ngang dốc")
 };
 
 /**
- * Station 7: Parking bays (Ghép xe vào nơi đỗ).
+ * Station 7a & 7b: Parking bays in Top-Left quadrant.
  */
 export const PARKING_BAYS = {
-  // B1/B2 Perpendicular bay #1 (upper right pocket, opening West into bay corridor)
-  b1Vertical1: { x: 47.0, z: 16.0, w: 5.4, l: 2.8, entryDir: 'west' as const },
-  // B1/B2 Perpendicular bay #2 (lower right pocket, opening West)
-  b1Vertical2: { x: 47.0, z: 30.0, w: 5.4, l: 2.8, entryDir: 'west' as const },
-  // Hạng C bay (center-right)
-  cBay: { x: 22.0, z: 22.0, w: 3.8, l: 8.5 },
+  // 7a: Ô Ghép dọc (opening South onto West arm Z = -6.8)
+  vertical: { x: -37.75, z: -11.6, w: 3.2, l: 6.2 },
+  // 7b: Ô Ghép ngang (parallel to Top straight Z = -39.8)
+  parallel: { x: -31.5, z: -36.2, w: 6.8, l: 2.8 },
 };
 
 /**
  * Station 5: 4-way signalized intersection centered at (0, 0).
  */
-export const INTERSECTION_CENTER = { x: 0, z: 0, halfSize: 9.0 };
+export const INTERSECTION_CENTER = { x: 0, z: 0, halfSize: 8.5 };
 
 export const TRAFFIC_LIGHTS: TrafficLightSpec[] = [
-  // Controls Northbound & Southbound arms
-  { id: 'tl-north', axis: 'ns', x: -8.6, z: -9.2, rotY: 0 },
-  { id: 'tl-south', axis: 'ns', x: 8.6, z: 9.2, rotY: Math.PI },
-  // Controls Eastbound & Westbound arms
-  { id: 'tl-east', axis: 'ew', x: 9.2, z: -8.6, rotY: -Math.PI / 2 },
-  { id: 'tl-west', axis: 'ew', x: -9.2, z: 8.6, rotY: Math.PI / 2 },
+  { id: 'tl-north', axis: 'ns', x: -7.5, z: -8.0, rotY: 0 },
+  { id: 'tl-south', axis: 'ns', x: 7.5, z: 8.0, rotY: Math.PI },
+  { id: 'tl-east', axis: 'ew', x: 8.0, z: -7.5, rotY: -Math.PI / 2 },
+  { id: 'tl-west', axis: 'ew', x: -8.0, z: 7.5, rotY: Math.PI / 2 },
 ];
 
 /**
- * Station 8: Railway crossing on the West perimeter straight.
+ * Station 8: Railway crossing on the East perimeter straight (heading North ↑).
  */
 export const RAILWAY_SPEC = {
-  x: -63.0,
-  z: 22.0,
+  x: 60.5,
+  z: -22.0,
   width: 8.4,
+  stopLineZ: -18.4,
 };
 
 /**
- * Quick-jump spawn presets matching every numbered station on the diagram.
+ * Station 9: Acceleration & Gear Shift on Top-Right straight (heading West ←).
+ */
+export const ACCEL_ZONE_SPEC = {
+  z: -44.0,
+  startX: 48.0,
+  endX: 16.0,
+};
+
+/**
  * Heading convention (local -Z forward):
  *   0° = North (-Z), 90° = West (-X), 180° = South (+Z), 270° = East (+X).
  */
 export const SPAWN_PRESETS: SpawnPreset[] = [
   {
     id: 'start',
-    number: 1,
+    number: '1',
     labelVi: '1. Xuất phát',
     labelEn: '1. Start Line',
-    x: 49.5,
+    x: -36.0,
     y: 0.72,
-    z: -45,
-    headingDeg: 90, // Facing West (-X) toward XUẤT PHÁT gantry
+    z: 44.0,
+    headingDeg: 270, // Facing East (+X) toward XUẤT PHÁT gantry at -30
   },
   {
     id: 'pedestrian',
-    number: 2,
+    number: '2',
     labelVi: '2. Người đi bộ',
     labelEn: '2. Pedestrian Stop',
-    x: 28,
+    x: -16.0,
     y: 0.72,
-    z: -45,
-    headingDeg: 90,
+    z: 44.0,
+    headingDeg: 270,
   },
   {
     id: 'hill',
-    number: 3,
+    number: '3',
     labelVi: '3. Khởi hành ngang dốc',
     labelEn: '3. Hill Start',
-    x: 13,
+    x: 2.5,
     y: 0.72,
-    z: -45,
-    headingDeg: 90,
+    z: 44.0,
+    headingDeg: 270,
   },
   {
     id: 'wheeltrack',
-    number: 4,
+    number: '4',
     labelVi: '4. Vệt bánh xe & Vuông góc',
     labelEn: '4. Wheel Track & 90°',
-    x: -63,
+    x: 56.0,
     y: 0.72,
-    z: -38,
-    headingDeg: 180, // Facing South (+Z) before turning into B1/B2 lane
+    z: 15.6,
+    headingDeg: 90, // Facing West (-X) into Bottom-Right Z-corridor
   },
   {
     id: 'intersection',
-    number: 5,
+    number: '5',
     labelVi: '5. Ngã tư đèn tín hiệu',
     labelEn: '5. Traffic Lights',
-    x: -2.2,
+    x: 2.8,
     y: 0.72,
-    z: -16,
-    headingDeg: 180, // Approaching intersection Southbound
+    z: 14.0,
+    headingDeg: 0, // Facing North (-Z) approaching Ngã tư
   },
   {
     id: 'scurve',
-    number: 6,
+    number: '6',
     labelVi: '6. Đường vòng quanh co',
     labelEn: '6. S-Curve',
-    x: -13.5,
+    x: 18.0,
     y: 0.72,
-    z: 2.0,
-    headingDeg: 180, // Entering B1/B2 S-curve Southbound
+    z: -42.5,
+    headingDeg: 180, // Facing South (+Z) into Top-Right S-curve
   },
   {
-    id: 'parking',
-    number: 7,
-    labelVi: '7. Ghép xe vào nơi đỗ',
-    labelEn: '7. Bay Parking',
-    x: 37.5,
+    id: 'parking_vertical',
+    number: '7a',
+    labelVi: '7a. Ô Ghép dọc',
+    labelEn: '7a. Vertical Parking',
+    x: -28.0,
     y: 0.72,
-    z: 24.0,
-    headingDeg: 0, // Facing North inside B1/B2 parking corridor
+    z: -2.8,
+    headingDeg: 90, // Facing West (-X) past Ô Ghép dọc
+  },
+  {
+    id: 'parking_parallel',
+    number: '7b',
+    labelVi: '7b. Ô Ghép ngang',
+    labelEn: '7b. Parallel Parking',
+    x: -46.0,
+    y: 0.72,
+    z: -44.0,
+    headingDeg: 270, // Facing East (+X) approaching Ô Ghép ngang
   },
   {
     id: 'railway',
-    number: 8,
-    labelVi: '8. Đường sắt',
+    number: '8',
+    labelVi: '8. Giao đường sắt',
     labelEn: '8. Railway Crossing',
-    x: -63.0,
+    x: 60.5,
     y: 0.72,
-    z: 10.0,
-    headingDeg: 180, // Heading South toward railway
+    z: -8.0,
+    headingDeg: 0, // Facing North (-Z) toward Railway stop line
   },
   {
     id: 'accel',
-    number: 9,
+    number: '9',
     labelVi: '9. Tăng tốc đường thẳng',
     labelEn: '9. Speed & Gear Shift',
-    x: -36.0,
+    x: 54.0,
     y: 0.72,
-    z: 45.5,
-    headingDeg: 270, // Heading East (+X) along acceleration straight
+    z: -44.0,
+    headingDeg: 90, // Facing West (-X) along Top acceleration straight
   },
   {
     id: 'finish',
-    number: 10,
+    number: '10',
     labelVi: '10. Về đích (Kết thúc)',
     labelEn: '10. Finish Line',
-    x: 16.0,
+    x: -54.0,
     y: 0.72,
-    z: -21.0,
-    headingDeg: 270, // Heading East toward Kết thúc line
+    z: 44.0,
+    headingDeg: 270, // Facing East (+X) toward KẾT THÚC line
   },
 ];

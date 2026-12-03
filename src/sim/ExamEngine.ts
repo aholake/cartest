@@ -10,10 +10,13 @@ import type {
 } from '../types/sim';
 import type { AudioEngine } from './AudioEngine';
 import {
+  ACCEL_ZONE_SPEC,
   HILL_RAMP_SPEC,
   PARKING_BAYS,
   RAILWAY_SPEC,
   S_CURVE_B1_POINTS,
+  WHEEL_TRACK_X_RANGE,
+  WHEEL_TRACK_Z,
 } from './SaHinhLayout';
 import type { TrackSignalState } from './SaHinhTrack';
 import type { VehiclePose } from './VehiclePhysics';
@@ -25,7 +28,8 @@ export const EXAM_STATION_ORDER = [
   'wheeltrack',
   'intersection',
   'scurve',
-  'parking',
+  'parking_vertical',
+  'parking_parallel',
   'railway',
   'accel',
   'finish',
@@ -38,52 +42,57 @@ const STATION_NAMES: Record<string, { vi: string; en: string }> = {
   wheeltrack: { vi: '4. Vệt bánh xe & Vuông góc', en: '4. Wheel Track & 90°' },
   intersection: { vi: '5. Ngã tư đèn tín hiệu', en: '5. Intersection' },
   scurve: { vi: '6. Đường vòng quanh co', en: '6. S-Curve' },
-  parking: { vi: '7. Ghép xe vào nơi đỗ', en: '7. Bay Parking' },
-  railway: { vi: '8. Đường sắt', en: '8. Railway' },
+  parking_vertical: { vi: '7a. Ô Ghép dọc', en: '7a. Vertical Parking' },
+  parking_parallel: { vi: '7b. Ô Ghép ngang', en: '7b. Parallel Parking' },
+  railway: { vi: '8. Giao đường sắt', en: '8. Railway' },
   accel: { vi: '9. Tăng tốc độ', en: '9. Speed Shift' },
   finish: { vi: '10. Kết thúc', en: '10. Finish' },
 };
 
 const STATION_PROMPTS: Record<string, { vi: string; en: string }> = {
   start: {
-    vi: '1. Xuất phát: Bật xi-nhan trái (Q), nhả phanh tay (Space) và qua vạch',
-    en: '1. Start: Turn on left signal (Q), release handbrake (Space) & cross line',
+    vi: '1. Xuất phát: Bật xi-nhan trái (Q), vào số D (4), nhả phanh tay (Space) & qua vạch',
+    en: '1. Start: Turn on left signal (Q), shift to D (4), release handbrake (Space) & cross line',
   },
   pedestrian: {
     vi: '2. Người đi bộ: Dừng xe hoàn toàn trước vạch đỏ (không đè vạch trắng)',
-    en: '2. Pedestrian: Stop completely before the red line (clear of crosswalk)',
+    en: '2. Pedestrian: Stop completely before red line (clear of crosswalk)',
   },
   hill: {
-    vi: '3. Khởi hành ngang dốc: Dừng trước vạch trắng ngang dốc (<=50cm), rồi khởi hành trong 30s (<=4000 RPM)',
-    en: '3. Hill Start: Stop within 50cm before uphill white line, then depart in 30s (<=4000 RPM)',
+    vi: '3. Khởi hành ngang dốc: Dừng trước vạch trắng ngang dốc (<=50cm), khởi hành trong 30s (<=4000 RPM)',
+    en: '3. Hill Start: Stop within 50cm before uphill white line, depart in 30s (<=4000 RPM)',
   },
   wheeltrack: {
-    vi: '4. Vệt bánh xe & Vuông góc: Căn bánh qua đường ray vàng và rẽ 90° tránh đè vạch',
-    en: '4. Wheel Track & 90°: Align wheels on yellow rails and navigate tight 90° turns',
+    vi: '4. Vệt bánh xe & Vuông góc: Rẽ trái vào cụm Z dưới-phải, căn qua vệt bánh xe vàng',
+    en: '4. Wheel Track & 90°: Enter bottom-right Z-corridor, align wheels on yellow rails',
   },
   intersection: {
-    vi: '5. Ngã tư: Chú ý đèn tín hiệu xanh/đỏ, qua ngã tư rẽ phải vào Đường vòng quanh co',
-    en: '5. Intersection: Obey traffic lights, turn right into the S-Curve course',
+    vi: '5. Ngã tư: Tuân thủ đèn tín hiệu rồi đi thẳng lên (↑) tới cửa bài 6',
+    en: '5. Intersection: Obey traffic light and drive straight North (↑) toward Station 6',
   },
   scurve: {
-    vi: '6. Đường vòng quanh co: Giữ xe giữa làn chữ S, không để bánh chạm vạch đỏ',
-    en: '6. S-Curve: Stay centered inside the winding course without touching red lines',
+    vi: '6. Đường vòng quanh co: Qua chữ S rồi rẽ phải (←) tuân đèn đỏ đi thẳng qua Ngã tư',
+    en: '6. S-Curve: Exit S-curve right (←), obey traffic light & cross Ngã tư straight West',
   },
-  parking: {
-    vi: '7. Ghép xe vào nơi đỗ: Lùi/đỗ gọn vào một trong hai chuồng vàng Hạng B1 bên phải',
-    en: '7. Bay Parking: Park cleanly inside one of the two yellow B1 bays on the right',
+  parking_vertical: {
+    vi: '7a. Ô Ghép dọc: Lùi gọn vào Ô Ghép dọc bên phải nhánh Tây rồi đi tiếp lên cạnh trên',
+    en: '7a. Vertical Parking: Reverse cleanly into Vertical bay, then turn right up west road',
+  },
+  parking_parallel: {
+    vi: '7b. Ô Ghép ngang: Ghép song song vào Ô Ghép ngang, rồi rẽ phải ở ngã 3 → Ngã tư rẽ trái',
+    en: '7b. Parallel Parking: Park in Parallel bay, then T-junction right → Ngã tư left',
   },
   railway: {
-    vi: '8. Đường sắt: Đi xuống cạnh trái, dừng xe hoàn toàn trước vạch đỏ đường sắt',
-    en: '8. Railway: Head down the west straight and stop completely before the red line',
+    vi: '8. Giao đường sắt: Cuối đường rẽ trái (↑), dừng trước vạch đỏ Đường sắt ở cạnh phải',
+    en: '8. Railway: Turn left up east road (↑) and stop completely before Railway red line',
   },
   accel: {
-    vi: '9. Tăng tốc: Đạt 21–29 km/h qua biển 20 rồi giảm xuống dưới 20 km/h trước vạch kết',
-    en: '9. Speed Shift: Reach 21–29 km/h past the 20 sign, then slow below 20 km/h',
+    vi: '9. Tăng tốc: Rẽ trái (←) đạt 21–29 km/h qua biển 20 rồi giảm <20 km/h',
+    en: '9. Speed Shift: Turn left (←), reach 21–29 km/h past 20 sign, slow <20 km/h',
   },
   finish: {
-    vi: '10. Kết thúc: Lên làn Kết thúc, bật xi-nhan phải (E) và qua vạch đích!',
-    en: '10. Finish: Enter the Finish lane, turn on right signal (E) & cross the line!',
+    vi: '10. Kết thúc: Chạy thẳng hết đường trên → quẹo trái (↓) về vạch Kết thúc (bật xi-nhan phải E)',
+    en: '10. Finish: Continue to top-left corner → turn left (↓) back to Finish line (right signal E)',
   },
 };
 
@@ -95,13 +104,12 @@ export class ExamEngine {
   private status: ExamStatus = 'running';
   private score = 100;
   private elapsedSec = 0;
-  private readonly maxTimeSec = 1080; // 18 minutes
+  private readonly maxTimeSec = 1080;
   private currentStepIndex = 0;
   private completedStations: string[] = [];
   private events: ExamEvent[] = [];
   private nextEventId = 1;
 
-  // Per-station state flags
   private startSignalClearedCheckPending = false;
   private pedStopped = false;
   private pedPassedWarned = false;
@@ -111,19 +119,19 @@ export class ExamEngine {
   private hillTimePenaltyApplied = false;
   private hillRollbackPenaltyApplied = false;
   private hillRpmPenaltyApplied = false;
-  private parkHoldSec = 0;
-  private parkCompleted = false;
+  private parkVertHoldSec = 0;
+  private parkVertCompleted = false;
+  private parkParaHoldSec = 0;
+  private parkParaCompleted = false;
   private railStopped = false;
   private accelEntered = false;
   private accelMaxSpeed = 0;
 
-  // Cooldowns & global monitors
   private linePenaltyCooldown = 0;
   private wasInsideIntersection = false;
   private intersectionStaySec = 0;
   private intersectionTimeoutPenalty = false;
 
-  // Emergency hazard state
   private emergency: EmergencyState = {
     active: false,
     triggeredInRun: false,
@@ -132,12 +140,11 @@ export class ExamEngine {
     remainingSec: 0,
     holdSec: 0,
   };
-  private emergencyRandomStep = 5; // Trigger between step 4..7 in Exam mode
+  private emergencyRandomStep = 5;
 
   constructor(audio: AudioEngine) {
     this.audio = audio;
 
-    // Pre-sample S-curve centerline for fast wheel-to-curve distance checks
     const curve = new THREE.CatmullRomCurve3(
       S_CURVE_B1_POINTS.map((p) => new THREE.Vector3(p.x, 0, p.z)),
       false,
@@ -177,8 +184,10 @@ export class ExamEngine {
     this.hillTimePenaltyApplied = false;
     this.hillRollbackPenaltyApplied = false;
     this.hillRpmPenaltyApplied = false;
-    this.parkHoldSec = 0;
-    this.parkCompleted = false;
+    this.parkVertHoldSec = 0;
+    this.parkVertCompleted = false;
+    this.parkParaHoldSec = 0;
+    this.parkParaCompleted = false;
     this.railStopped = false;
     this.accelEntered = false;
     this.accelMaxSpeed = 0;
@@ -196,8 +205,7 @@ export class ExamEngine {
       remainingSec: 0,
       holdSec: 0,
     };
-    // Pick random station 4..7 for Exam Mode emergency stop
-    this.emergencyRandomStep = 4 + Math.floor(Math.random() * 4);
+    this.emergencyRandomStep = 4 + Math.floor(Math.random() * 5);
 
     const station = EXAM_STATION_ORDER[this.currentStepIndex];
     const prompt = STATION_PROMPTS[station];
@@ -274,7 +282,6 @@ export class ExamEngine {
       this.linePenaltyCooldown = Math.max(0, this.linePenaltyCooldown - dt);
     }
 
-    // Time limit check in Exam Mode (18 minutes)
     if (this.mode === 'exam' && this.elapsedSec >= this.maxTimeSec) {
       this.deduct(
         'time',
@@ -288,7 +295,6 @@ export class ExamEngine {
       return this.getSnapshot();
     }
 
-    // Emergency hazard auto-trigger in Exam Mode
     if (
       this.mode === 'exam' &&
       emergencyEnabled &&
@@ -299,15 +305,12 @@ export class ExamEngine {
       this.triggerEmergencyHazard(lang, soundEnabled, voiceEnabled);
     }
 
-    // Update active emergency hazard check
     if (this.emergency.active) {
       this.updateEmergency(dt, pose, turnSignal, soundEnabled);
     }
 
-    // Global Red Light & Intersection Monitor
     this.checkIntersectionSignals(dt, pose, signals, soundEnabled);
 
-    // Current station logic
     const stationId = EXAM_STATION_ORDER[this.currentStepIndex];
     switch (stationId) {
       case 'start':
@@ -328,8 +331,11 @@ export class ExamEngine {
       case 'scurve':
         this.stepSCurve(pose, lang, soundEnabled, voiceEnabled);
         break;
-      case 'parking':
-        this.stepParking(dt, pose, lang, soundEnabled, voiceEnabled);
+      case 'parking_vertical':
+        this.stepParkingVertical(dt, pose, lang, soundEnabled, voiceEnabled);
+        break;
+      case 'parking_parallel':
+        this.stepParkingParallel(dt, pose, lang, soundEnabled, voiceEnabled);
         break;
       case 'railway':
         this.stepRailway(pose, lang, soundEnabled, voiceEnabled);
@@ -344,8 +350,7 @@ export class ExamEngine {
         break;
     }
 
-    // Late left-signal reminder after Start
-    if (this.startSignalClearedCheckPending && pose.position.x < 33) {
+    if (this.startSignalClearedCheckPending && pose.position.x > -18) {
       this.startSignalClearedCheckPending = false;
       if (turnSignal === 'left') {
         this.deduct(
@@ -358,7 +363,6 @@ export class ExamEngine {
       }
     }
 
-    // Automatic disqualification if score drops below 80 in Exam Mode
     if (this.mode === 'exam' && this.score < 80 && this.status === 'running') {
       this.status = 'failed';
       this.pushEvent(
@@ -424,10 +428,9 @@ export class ExamEngine {
     soundEnabled: boolean,
   ): void {
     const { x, z } = pose.position;
-    const inside = Math.abs(x) < 8.6 && Math.abs(z) < 8.6;
+    const inside = Math.abs(x) < 8.2 && Math.abs(z) < 8.2;
 
     if (inside && !this.wasInsideIntersection) {
-      // Determine which arm we entered from
       const enteredNS = Math.abs(z) >= Math.abs(x);
       const phase = enteredNS ? signals.nsPhase : signals.ewPhase;
       if (phase === 'red') {
@@ -471,7 +474,7 @@ export class ExamEngine {
     soundEnabled: boolean,
     voiceEnabled: boolean,
   ): void {
-    if (pose.position.x <= 44.0 && pose.position.z < -39) {
+    if (pose.position.x >= -30.0 && pose.position.z > 39.0) {
       if (turnSignal !== 'left') {
         this.deduct(
           'start',
@@ -494,10 +497,10 @@ export class ExamEngine {
     voiceEnabled: boolean,
   ): void {
     const { x, z } = pose.position;
-    if (z > -39) return;
+    if (z < 39.0) return;
 
-    // Stop line at x = 24.6; crosswalk x = 22.0
-    if (x >= 23.8 && x <= 28.8 && pose.speedKmh < 0.8) {
+    // Stop line at x = -8.8; crosswalk at x = -6.0; car moves East (+X)
+    if (x >= -13.2 && x <= -9.6 && pose.speedKmh < 0.8) {
       if (!this.pedStopped) {
         this.pedStopped = true;
         this.pushEvent(
@@ -509,7 +512,7 @@ export class ExamEngine {
         );
         this.audio.playPassChime(soundEnabled);
       }
-    } else if (x >= 21.2 && x < 23.8 && pose.speedKmh < 0.8 && !this.pedStopped) {
+    } else if (x > -9.6 && x <= -6.0 && pose.speedKmh < 0.8 && !this.pedStopped) {
       this.pedStopped = true;
       this.deduct(
         'pedestrian',
@@ -520,7 +523,7 @@ export class ExamEngine {
       );
     }
 
-    if (x < 20.8 && !this.pedPassedWarned) {
+    if (x > -4.5 && !this.pedPassedWarned) {
       this.pedPassedWarned = true;
       if (!this.pedStopped) {
         this.deduct(
@@ -543,15 +546,14 @@ export class ExamEngine {
     voiceEnabled: boolean,
   ): void {
     const { x, z } = pose.position;
-    if (z > -39) return;
+    if (z < 39.0) return;
 
-    const frontBumperX = x - 2.16;
-    const stopX = HILL_RAMP_SPEC.stopLineX; // 1.8m on uphill incline
+    const frontBumperX = x + 2.16;
+    const stopX = HILL_RAMP_SPEC.stopLineX; // +14.2m on uphill incline
 
-    // Engine speed limit check (< 4000 RPM) while on the hill course
     if (
-      x <= HILL_RAMP_SPEC.startX &&
-      x >= HILL_RAMP_SPEC.crestEndX &&
+      x >= HILL_RAMP_SPEC.startX &&
+      x <= HILL_RAMP_SPEC.crestEndX &&
       pose.rpm > 4000 &&
       !this.hillRpmPenaltyApplied
     ) {
@@ -565,18 +567,17 @@ export class ExamEngine {
       );
     }
 
-    // Check stop on uphill slope relative to the white stop line
     if (
       !this.hillStopped &&
-      x <= HILL_RAMP_SPEC.startX - 0.5 &&
-      x >= HILL_RAMP_SPEC.crestStartX - 1.5 &&
+      x >= HILL_RAMP_SPEC.startX + 0.5 &&
+      x <= HILL_RAMP_SPEC.crestStartX + 1.5 &&
       pose.speedKmh < 0.8
     ) {
       this.hillStopped = true;
       this.hillStopX = x;
       this.hillDepartSec = 0;
 
-      if (frontBumperX < stopX - 0.25) {
+      if (frontBumperX > stopX + 0.25) {
         this.deduct(
           'hill',
           5,
@@ -584,7 +585,7 @@ export class ExamEngine {
           'Stopped past the uphill stop line (-5 pts)',
           soundEnabled,
         );
-      } else if (frontBumperX > stopX + 0.65) {
+      } else if (frontBumperX < stopX - 0.65) {
         this.deduct(
           'hill',
           5,
@@ -604,7 +605,7 @@ export class ExamEngine {
       }
     }
 
-    if (this.hillStopped && frontBumperX > stopX - 0.3) {
+    if (this.hillStopped && frontBumperX < stopX + 0.3) {
       this.hillDepartSec += dt;
       if (this.hillDepartSec > 30 && !this.hillTimePenaltyApplied) {
         this.hillTimePenaltyApplied = true;
@@ -617,7 +618,7 @@ export class ExamEngine {
           true,
         );
       }
-      if (x - this.hillStopX > 0.55 && !this.hillRollbackPenaltyApplied) {
+      if (this.hillStopX - x > 0.55 && !this.hillRollbackPenaltyApplied) {
         this.hillRollbackPenaltyApplied = true;
         this.deduct(
           'hill',
@@ -630,7 +631,7 @@ export class ExamEngine {
       }
     }
 
-    if (x < HILL_RAMP_SPEC.crestEndX - 0.8) {
+    if (x > HILL_RAMP_SPEC.crestEndX + 0.8) {
       if (!this.hillStopped) {
         this.deduct(
           'hill',
@@ -653,15 +654,14 @@ export class ExamEngine {
   ): void {
     const { x, z } = pose.position;
 
-    // Parallel wheel-track rails at z = -32, x = -53..-37
     if (
-      x >= -52.5 &&
-      x <= -37.5 &&
-      z >= -34.2 &&
-      z <= -29.8 &&
+      x >= WHEEL_TRACK_X_RANGE.min + 1.0 &&
+      x <= WHEEL_TRACK_X_RANGE.max - 1.0 &&
+      z >= WHEEL_TRACK_Z - 2.2 &&
+      z <= WHEEL_TRACK_Z + 2.2 &&
       this.linePenaltyCooldown <= 0
     ) {
-      if (Math.abs(z - -32.0) > 0.45) {
+      if (Math.abs(z - WHEEL_TRACK_Z) > 0.45) {
         this.linePenaltyCooldown = 2.6;
         this.deduct(
           'wheeltrack',
@@ -673,8 +673,8 @@ export class ExamEngine {
       }
     }
 
-    // Exit gate heading South into North arm of Ngã tư
-    if (x >= -8.5 && x <= 1.0 && z >= -14.5 && z <= -8.8) {
+    // Exited Bài 4 onto South arm heading North toward Ngã tư
+    if (x >= -1.5 && x <= 6.5 && z >= 8.5 && z <= 28.0) {
       this.advanceStation('wheeltrack', lang, soundEnabled, voiceEnabled);
     }
   }
@@ -686,11 +686,8 @@ export class ExamEngine {
     voiceEnabled: boolean,
   ): void {
     const { x, z } = pose.position;
-    // Exited intersection onto West arm (toward S-curve) or South arm
-    if (
-      (x < -9.8 && z >= -5.5 && z <= 6.5) ||
-      (z > 9.8 && x >= -6.5 && x <= 6.5)
-    ) {
+    // Passed straight North through Ngã tư onto North arm (Z < -9)
+    if (z < -9.5 && x >= -1.5 && x <= 6.5) {
       this.advanceStation('intersection', lang, soundEnabled, voiceEnabled);
     }
   }
@@ -703,7 +700,7 @@ export class ExamEngine {
   ): void {
     const { x, z } = pose.position;
 
-    if (z >= 6.5 && z <= 37.5 && x >= -35 && x <= -9) {
+    if (z >= -39.5 && z <= -7.5 && x >= 10.5 && x <= 31.5) {
       if (this.linePenaltyCooldown <= 0) {
         let maxWheelDist = 0;
         for (const wc of pose.wheelContacts) {
@@ -711,8 +708,7 @@ export class ExamEngine {
           const d = this.minDistToSCurve(wc.worldX, wc.worldZ);
           if (d > maxWheelDist) maxWheelDist = d;
         }
-        // B1/B2 S-curve half-width is 2.2m
-        if (maxWheelDist > 2.12) {
+        if (maxWheelDist > 2.22) {
           this.linePenaltyCooldown = 2.6;
           this.deduct(
             'scurve',
@@ -725,7 +721,8 @@ export class ExamEngine {
       }
     }
 
-    if (z > 38.2 && x >= -33 && x <= -12) {
+    // Exited S-curve onto East arm heading West across Ngã tư into West arm (x < -9.5)
+    if (x < -9.5 && z >= -6.0 && z <= 5.5) {
       this.advanceStation('scurve', lang, soundEnabled, voiceEnabled);
     }
   }
@@ -741,7 +738,7 @@ export class ExamEngine {
     return Math.sqrt(bestSq);
   }
 
-  private stepParking(
+  private stepParkingVertical(
     dt: number,
     pose: VehiclePose,
     lang: Language,
@@ -749,50 +746,92 @@ export class ExamEngine {
     voiceEnabled: boolean,
   ): void {
     const { x, z } = pose.position;
-    const bays = [PARKING_BAYS.b1Vertical1, PARKING_BAYS.b1Vertical2];
+    const vb = PARKING_BAYS.vertical; // x = -37.75, z = -11.6
 
-    for (const bay of bays) {
-      const inDepth = x > bay.x - 2.3 && x < bay.x + 2.5;
-      const dz = Math.abs(z - bay.z);
+    if (z < -7.5 && z > -16.0 && Math.abs(x - vb.x) < 2.2) {
+      if (Math.abs(x - vb.x) > 1.05 && this.linePenaltyCooldown <= 0) {
+        this.linePenaltyCooldown = 2.6;
+        this.deduct(
+          'parking_vertical',
+          5,
+          'Chạm vạch vàng Ô Ghép dọc (-5đ)',
+          'Touched Vertical parking bay line (-5 pts)',
+          soundEnabled,
+        );
+      }
 
-      if (inDepth && dz < 1.8) {
-        if (dz > 1.05 && this.linePenaltyCooldown <= 0) {
-          this.linePenaltyCooldown = 2.6;
-          this.deduct(
-            'parking',
-            5,
-            'Chạm vạch vàng chuồng đỗ xe (-5đ)',
-            'Touched parking bay boundary line (-5 pts)',
-            soundEnabled,
+      if (
+        !this.parkVertCompleted &&
+        z <= -9.5 &&
+        z >= -14.2 &&
+        Math.abs(x - vb.x) < 0.85 &&
+        pose.speedKmh < 0.8
+      ) {
+        this.parkVertHoldSec += dt;
+        if (this.parkVertHoldSec >= 0.65) {
+          this.parkVertCompleted = true;
+          this.pushEvent(
+            'parking_vertical',
+            0,
+            'Ghép dọc đạt! Rẽ phải lên cạnh trên tới Ô Ghép ngang',
+            'Vertical parking passed! Continue to Parallel parking',
+            'pass',
           );
-        }
-
-        if (!this.parkCompleted && x > bay.x - 1.5 && dz < 0.78 && pose.speedKmh < 0.8) {
-          this.parkHoldSec += dt;
-          if (this.parkHoldSec >= 0.65) {
-            this.parkCompleted = true;
-            this.pushEvent(
-              'parking',
-              0,
-              'Ghép xe đúng vị trí! Lái ra khỏi chuồng tới Đường sắt',
-              'Parked cleanly! Exit the bay toward Railway Crossing',
-              'pass',
-            );
-            this.audio.playPassChime(soundEnabled);
-            this.audio.speakCue(
-              lang === 'vi'
-                ? 'Bài thi ghép xe hoàn thành. Tiếp tục tới đường sắt.'
-                : 'Parking complete. Continue to railway crossing.',
-              lang,
-              voiceEnabled,
-            );
-          }
+          this.audio.playPassChime(soundEnabled);
         }
       }
     }
 
-    if (this.parkCompleted && (x < 33.5 || z > 40.5)) {
-      this.advanceStation('parking', lang, soundEnabled, voiceEnabled);
+    if (this.parkVertCompleted && z > -6.0 && x < -42.0) {
+      this.advanceStation('parking_vertical', lang, soundEnabled, voiceEnabled);
+    }
+  }
+
+  private stepParkingParallel(
+    dt: number,
+    pose: VehiclePose,
+    lang: Language,
+    soundEnabled: boolean,
+    voiceEnabled: boolean,
+  ): void {
+    const { x, z } = pose.position;
+    const pb = PARKING_BAYS.parallel; // x = -31.5, z = -36.2
+
+    if (Math.abs(x - pb.x) < 3.6 && z > -39.5 && z < -33.2) {
+      if ((z > -34.2 || z < -38.4) && this.linePenaltyCooldown <= 0) {
+        this.linePenaltyCooldown = 2.6;
+        this.deduct(
+          'parking_parallel',
+          5,
+          'Chạm vạch vàng Ô Ghép ngang (-5đ)',
+          'Touched Parallel parking bay line (-5 pts)',
+          soundEnabled,
+        );
+      }
+
+      if (
+        !this.parkParaCompleted &&
+        Math.abs(x - pb.x) < 1.6 &&
+        Math.abs(z - pb.z) < 0.85 &&
+        pose.speedKmh < 0.8
+      ) {
+        this.parkParaHoldSec += dt;
+        if (this.parkParaHoldSec >= 0.65) {
+          this.parkParaCompleted = true;
+          this.pushEvent(
+            'parking_parallel',
+            0,
+            'Ghép ngang đạt! Ra ngã 3 rẽ phải → Ngã tư rẽ trái tới Đường sắt',
+            'Parallel parking passed! T-junction right → Ngã tư left to Railway',
+            'pass',
+          );
+          this.audio.playPassChime(soundEnabled);
+        }
+      }
+    }
+
+    if (this.parkParaCompleted && x > -20.0) {
+      this.advanceStation('parking_parallel', lang, soundEnabled, voiceEnabled);
     }
   }
 
@@ -803,10 +842,11 @@ export class ExamEngine {
     voiceEnabled: boolean,
   ): void {
     const { x, z } = pose.position;
-    if (x > -57 || x < -69) return;
+    if (x < 55.5 || x > 65.5) return;
 
-    const stopLineZ = RAILWAY_SPEC.z - 3.6; // 18.4
-    if (z >= stopLineZ - 3.6 && z <= stopLineZ + 0.3 && pose.speedKmh < 0.8) {
+    // Car moves North (-Z) on East straight toward stopLineZ (-18.4)
+    const stopZ = RAILWAY_SPEC.stopLineZ;
+    if (z <= stopZ + 3.6 && z >= stopZ - 0.3 && pose.speedKmh < 0.8) {
       if (!this.railStopped) {
         this.railStopped = true;
         this.pushEvent(
@@ -819,8 +859,8 @@ export class ExamEngine {
         this.audio.playPassChime(soundEnabled);
       }
     } else if (
-      z > stopLineZ + 0.3 &&
-      z <= RAILWAY_SPEC.z + 1.0 &&
+      z < stopZ - 0.3 &&
+      z >= RAILWAY_SPEC.z - 1.0 &&
       pose.speedKmh < 0.8 &&
       !this.railStopped
     ) {
@@ -834,7 +874,7 @@ export class ExamEngine {
       );
     }
 
-    if (z > RAILWAY_SPEC.z + 1.5) {
+    if (z < RAILWAY_SPEC.z - 1.5) {
       if (!this.railStopped) {
         this.deduct(
           'railway',
@@ -855,16 +895,17 @@ export class ExamEngine {
     voiceEnabled: boolean,
   ): void {
     const { x, z } = pose.position;
-    if (z < 43.5 || z > 51.0) return;
+    if (z > -39.5 || z < -49.0) return;
 
-    if (x >= -24 && x <= 26) {
+    // Car moves West (-X) along Top straight from startX (+48) to endX (+16)
+    if (x <= ACCEL_ZONE_SPEC.startX && x >= ACCEL_ZONE_SPEC.endX) {
       this.accelEntered = true;
       if (pose.speedKmh > this.accelMaxSpeed) {
         this.accelMaxSpeed = pose.speedKmh;
       }
     }
 
-    if (this.accelEntered && x > 26.5) {
+    if (this.accelEntered && x < ACCEL_ZONE_SPEC.endX - 0.5) {
       if (this.accelMaxSpeed < 20) {
         this.deduct(
           'accel',
@@ -905,7 +946,8 @@ export class ExamEngine {
     voiceEnabled: boolean,
   ): void {
     const { x, z } = pose.position;
-    if (z >= -25.5 && z <= -16.5 && x >= 44.0) {
+    // Finish line at x = -42.0, z = +44.0 (returning East +X from West straight)
+    if (z >= 39.5 && z <= 48.5 && x >= -42.0 && x <= -33.0) {
       if (turnSignal !== 'right') {
         this.deduct(
           'finish',

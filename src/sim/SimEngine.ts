@@ -244,6 +244,7 @@ export class SimEngine {
     const signals = this.track.update(dt);
     const input = this.inputManager.sample(dt, store.telemetry.speedKmh);
     const pose = this.physics.step(dt, input, store.gear);
+    const activeGear = store.gear;
 
     const examSnap = this.examEngine.update(
       dt,
@@ -269,7 +270,7 @@ export class SimEngine {
       pose,
       steeringNormalized: input.steer,
       brake: input.brake,
-      gear: store.gear,
+      gear: activeGear,
       turnSignal: store.turnSignal,
       signalBlinkOn: this.signalBlinkOn,
       cameraMode: store.cameraMode,
@@ -302,7 +303,7 @@ export class SimEngine {
         speedKmh: pose.speedKmh,
         signedSpeedKmh: pose.signedSpeedKmh,
         rpm: pose.rpm,
-        gear: store.gear,
+        gear: activeGear,
         steeringAngle: input.steer,
         throttle: input.throttle,
         brake: input.brake,

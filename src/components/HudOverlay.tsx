@@ -364,7 +364,18 @@ export function HudOverlay() {
 
         {/* Bottom Center: Digital Speedometer & Telemetry */}
         <div className="flex flex-col items-center gap-2">
-          {handbrake && telemetry.speedKmh < 1 && (
+          {gear === 'P' && telemetry.speedKmh < 1 && (
+            <button
+              type="button"
+              onClick={() => setGear('D')}
+              className="pointer-events-auto cursor-pointer rounded-full border border-amber-300/60 bg-amber-500/95 px-3.5 py-1 text-[11px] font-bold text-slate-950 shadow-lg backdrop-blur-md hover:bg-amber-400"
+            >
+              {language === 'vi'
+                ? 'Đang ở số P — Nhấn phím 4 (hoặc bấm vào đây) để vào số D'
+                : 'In Park (P) — Press 4 (or click here) to shift to D'}
+            </button>
+          )}
+          {handbrake && gear !== 'P' && telemetry.speedKmh < 1 && (
             <button
               type="button"
               onClick={toggleHandbrake}
@@ -419,32 +430,44 @@ export function HudOverlay() {
             <button
               type="button"
               onClick={toggleHandbrake}
-              className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+              className={`cursor-pointer flex items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
                 handbrake
                   ? 'bg-rose-600 text-white shadow-[0_0_10px_rgba(225,29,72,0.7)]'
                   : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
               }`}
             >
-              🅿 {t.handbrake} {handbrake ? `· ${t.handbrakeOn}` : ''}
+              <span>
+                🅿 {t.handbrake} {handbrake ? `· ${t.handbrakeOn}` : ''}
+              </span>
+              <kbd className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[9px] text-white/80">
+                Space
+              </kbd>
             </button>
 
             <div className="grid grid-cols-4 gap-1">
-              {GEARS.map((g) => (
+              {GEARS.map((g, idx) => (
                 <button
                   key={g}
                   type="button"
                   onClick={() => setGear(g)}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 font-mono text-sm font-black transition ${
+                  className={`cursor-pointer flex flex-col items-center rounded-lg px-2.5 py-1 font-mono leading-tight transition ${
                     gear === g
                       ? g === 'R'
-                        ? 'bg-rose-500 text-white'
+                        ? 'bg-rose-500 text-white shadow'
                         : g === 'D'
-                          ? 'bg-emerald-500 text-slate-950'
-                          : 'bg-amber-400 text-slate-950'
+                          ? 'bg-emerald-500 text-slate-950 shadow'
+                          : 'bg-amber-400 text-slate-950 shadow'
                       : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
                   }`}
                 >
-                  {g}
+                  <span className="text-sm font-black">{g}</span>
+                  <span
+                    className={`text-[9px] font-bold ${
+                      gear === g ? 'opacity-80' : 'text-slate-500'
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
                 </button>
               ))}
             </div>
