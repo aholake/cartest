@@ -119,7 +119,7 @@ export class SaHinhTrack {
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(10, 10);
+    tex.repeat.set(0.22, 0.22);
     tex.colorSpace = THREE.SRGBColorSpace;
 
     return new THREE.MeshStandardMaterial({
@@ -180,92 +180,122 @@ export class SaHinhTrack {
     }
   }
 
+  private createRoundedRectShape(w: number, l: number, radius: number): THREE.Shape {
+    const r = Math.min(radius, w * 0.42, l * 0.42);
+    const hw = w / 2;
+    const hl = l / 2;
+    const shape = new THREE.Shape();
+    shape.moveTo(-hw + r, -hl);
+    shape.lineTo(hw - r, -hl);
+    shape.quadraticCurveTo(hw, -hl, hw, -hl + r);
+    shape.lineTo(hw, hl - r);
+    shape.quadraticCurveTo(hw, hl, hw - r, hl);
+    shape.lineTo(-hw + r, hl);
+    shape.quadraticCurveTo(-hw, hl, -hw, hl - r);
+    shape.lineTo(-hw, -hl + r);
+    shape.quadraticCurveTo(-hw, -hl, -hw + r, -hl);
+    return shape;
+  }
+
   private buildGreenIslands(physics: VehiclePhysics): void {
-    const islandHeight = 0.12;
+    const islandHeight = 0.14;
+    const curbHeight = 0.12;
     for (const isl of GREEN_ISLANDS) {
-      // Raised grass island
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(isl.w, islandHeight, isl.l),
-        this.grassMat,
+      const r = Math.min(2.2, isl.w * 0.32, isl.l * 0.32);
+
+      // Outer concrete rounded curb frame
+      const curbGeo = new THREE.ExtrudeGeometry(
+        this.createRoundedRectShape(isl.w, isl.l, r),
+        { depth: curbHeight, bevelEnabled: false, curveSegments: 10 },
       );
-      mesh.position.set(isl.x, islandHeight / 2, isl.z);
-      mesh.receiveShadow = true;
-      mesh.castShadow = true;
-      this.group.add(mesh);
+      curbGeo.rotateX(-Math.PI / 2);
+      const curbMesh = new THREE.Mesh(curbGeo, this.curbMat);
+      curbMesh.position.set(isl.x, 0, isl.z);
+      curbMesh.receiveShadow = true;
+      curbMesh.castShadow = true;
+      this.group.add(curbMesh);
 
-      // Painted curb border ring around top edge
-      const borderH = islandHeight + 0.006;
-      const bw = 0.18;
-      this.addLineRect(isl.x, isl.z - isl.l / 2 + bw / 2, isl.w, bw, this.curbMat, borderH);
-      this.addLineRect(isl.x, isl.z + isl.l / 2 - bw / 2, isl.w, bw, this.curbMat, borderH);
-      this.addLineRect(isl.x - isl.w / 2 + bw / 2, isl.z, bw, isl.l, this.curbMat, borderH);
-      this.addLineRect(isl.x + isl.w / 2 - bw / 2, isl.z, bw, isl.l, this.curbMat, borderH);
+      // Inner rounded grass cap slightly higher
+      const grassGeo = new THREE.ExtrudeGeometry(
+        this.createRoundedRectShape(
+          Math.max(0.4, isl.w - 0.32),
+          Math.max(0.4, isl.l - 0.32),
+          Math.max(0.2, r - 0.16),
+        ),
+        { depth: islandHeight, bevelEnabled: false, curveSegments: 10 },
+      );
+      grassGeo.rotateX(-Math.PI / 2);
+      const grassMesh = new THREE.Mesh(grassGeo, this.grassMat);
+      grassMesh.position.set(isl.x, 0.002, isl.z);
+      grassMesh.receiveShadow = true;
+      this.group.add(grassMesh);
 
-      // Physics box inset slightly so brushing edge lines doesn't snag abnormally
-      physics.addStaticBox(
+      // Tall invisible rounded-box physics collider so wheels/bumper never climb onto grass
+      physics.addStaticRoundedBox(
         {
-          x: Math.max(0.2, isl.w / 2 - 0.12),
-          y: 0.22,
-          z: Math.max(0.2, isl.l / 2 - 0.12),
+          x: Math.max(0.2, isl.w / 2 - 0.06),
+          y: 0.45,
+          z: Math.max(0.2, isl.l / 2 - 0.06),
         },
-        { x: isl.x, y: 0.2, z: isl.z },
+        r,
+        { x: isl.x, y: 0.45, z: isl.z },
       );
     }
 
-    // Triangular median island at bottom center (X = +3, Z = +39.2)
+    // Triangular median island at bottom center (X = -0.3, Z = +39.2) leaving clear right turn lane
     const triShape = new THREE.Shape();
-    triShape.moveTo(-3.2, 0);
-    triShape.lineTo(3.2, 0);
-    triShape.lineTo(0, 4.2);
+    triShape.moveTo(-2.1, 0);
+    triShape.lineTo(2.1, 0);
+    triShape.lineTo(0, 3.6);
     triShape.closePath();
 
     const triGeo = new THREE.ExtrudeGeometry(triShape, {
-      depth: 0.12,
+      depth: 0.14,
       bevelEnabled: false,
     });
     triGeo.rotateX(-Math.PI / 2);
     const triMesh = new THREE.Mesh(triGeo, this.grassMat);
-    triMesh.position.set(2.5, 0.0, 40.3);
+    triMesh.position.set(-0.3, 0.0, 40.3);
     triMesh.receiveShadow = true;
     this.group.add(triMesh);
 
     physics.addStaticBox(
-      { x: 1.4, y: 0.16, z: 1.1 },
-      { x: 2.5, y: 0.16, z: 38.8 },
+      { x: 1.0, y: 0.45, z: 1.0 },
+      { x: -0.3, y: 0.45, z: 39.0 },
     );
   }
 
   private buildSCurveQuadrant(physics: VehiclePhysics): void {
-    // Lower-left grass lawn base (X: -58.5..-6.0, Z: +5.5..+40.0)
+    // Lower-left grass lawn base (X: -58.5..-6.0, Z: +5.5..+40.0) with rounded corners
     const blockX = -32.25;
     const blockZ = 22.75;
     const blockW = 52.5;
     const blockL = 34.5;
 
-    const lawnMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(blockW, blockL),
-      this.grassMat,
+    const lawnGeo = new THREE.ShapeGeometry(
+      this.createRoundedRectShape(blockW, blockL, 2.0),
+      10,
     );
-    lawnMesh.rotation.x = -Math.PI / 2;
+    lawnGeo.rotateX(-Math.PI / 2);
+    const lawnMesh = new THREE.Mesh(lawnGeo, this.grassMat);
     lawnMesh.position.set(blockX, 0.008, blockZ);
     lawnMesh.receiveShadow = true;
     this.group.add(lawnMesh);
 
     // Outer perimeter red lines around the S-curve block
-    this.addLineRect(blockX, 5.5, blockW, 0.18, this.redLineMat, 0.015);
-    this.addLineRect(blockX, 40.0, blockW, 0.18, this.redLineMat, 0.015);
-    this.addLineRect(-58.5, blockZ, 0.18, blockL, this.redLineMat, 0.015);
-    this.addLineRect(-6.0, blockZ, 0.18, blockL, this.redLineMat, 0.015);
+    this.addLineRect(blockX, 5.5, blockW - 3.6, 0.18, this.redLineMat, 0.015);
+    this.addLineRect(blockX, 40.0, blockW - 3.6, 0.18, this.redLineMat, 0.015);
+    this.addLineRect(-58.5, blockZ, 0.18, blockL - 3.6, this.redLineMat, 0.015);
+    this.addLineRect(-6.0, blockZ, 0.18, blockL - 3.6, this.redLineMat, 0.015);
 
-    // Outer static curb on the East wall of the S-curve block (X = -6.2)
+    // Non-climbable outer static curbs on East and West walls of S-curve block
     physics.addStaticBox(
-      { x: 0.3, y: 0.18, z: blockL / 2 - 0.5 },
-      { x: -6.3, y: 0.18, z: blockZ },
+      { x: 0.25, y: 0.45, z: blockL / 2 - 1.8 },
+      { x: -6.3, y: 0.45, z: blockZ },
     );
-    // Outer static curb on the West wall (X = -58.2)
     physics.addStaticBox(
-      { x: 0.3, y: 0.18, z: blockL / 2 - 0.5 },
-      { x: -58.2, y: 0.18, z: blockZ },
+      { x: 0.25, y: 0.45, z: blockL / 2 - 1.8 },
+      { x: -58.2, y: 0.45, z: blockZ },
     );
 
     // Build smooth asphalt ribbons & curb segments for B1/B2 and Hạng C S-curves
@@ -395,8 +425,8 @@ export class SaHinhTrack {
     this.group.add(mesh);
 
     physics.addStaticBox(
-      { x: 0.14, y: 0.14, z: len / 2 },
-      { x: cx, y: 0.12, z: cz },
+      { x: 0.14, y: 0.45, z: len / 2 },
+      { x: cx, y: 0.45, z: cz },
       { x: 0, y: yaw, z: 0 },
     );
   }

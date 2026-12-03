@@ -153,6 +153,44 @@ export class VehiclePhysics {
     return body;
   }
 
+  /**
+   * Adds a static rounded-rectangle collider (2 overlapping boxes + 4 corner cylinders)
+   * matching rounded-corner green islands so turns feel smooth without sharp corner snags.
+   */
+  addStaticRoundedBox(
+    halfExtents: { x: number; y: number; z: number },
+    cornerRadius: number,
+    position: { x: number; y: number; z: number },
+  ): CANNON.Body {
+    const body = new CANNON.Body({
+      type: CANNON.Body.STATIC,
+      material: this.groundMaterial,
+    });
+    const r = Math.min(cornerRadius, halfExtents.x * 0.85, halfExtents.z * 0.85);
+    const hx = halfExtents.x;
+    const hy = halfExtents.y;
+    const hz = halfExtents.z;
+
+    if (r <= 0.15) {
+      body.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)));
+    } else {
+      body.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, Math.max(0.1, hz - r))));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(Math.max(0.1, hx - r), hy, hz)));
+      const cyl = new CANNON.Cylinder(r, r, hy * 2, 12);
+      const cx = hx - r;
+      const cz = hz - r;
+      body.addShape(cyl, new CANNON.Vec3(-cx, 0, -cz));
+      body.addShape(cyl, new CANNON.Vec3(cx, 0, -cz));
+      body.addShape(cyl, new CANNON.Vec3(-cx, 0, cz));
+      body.addShape(cyl, new CANNON.Vec3(cx, 0, cz));
+    }
+
+    body.position.set(position.x, position.y, position.z);
+    this.world.addBody(body);
+    this.staticBodies.push(body);
+    return body;
+  }
+
   clearStaticBoxes(): void {
     for (const body of this.staticBodies) {
       this.world.removeBody(body);

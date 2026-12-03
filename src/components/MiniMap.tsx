@@ -96,7 +96,7 @@ export function MiniMap() {
             stroke="#86efac"
             strokeOpacity={0.35}
             strokeWidth={0.4}
-            rx={0.8}
+            rx={Math.min(2.2, isl.w * 0.32, isl.l * 0.32)}
           />
         ))}
 

@@ -331,14 +331,18 @@ export function HudOverlay() {
             </button>
           </div>
 
-          {/* Virtual Steer Buttons (for mouse/touch) */}
+          {/* Virtual Steer Buttons (for mouse/touch + Autoplay highlight) */}
           <div className="flex items-center gap-2">
             <button
               type="button"
               onPointerDown={() => setVirtualPedal('steerLeft', true)}
               onPointerUp={() => setVirtualPedal('steerLeft', false)}
               onPointerLeave={() => setVirtualPedal('steerLeft', false)}
-              className="cursor-pointer rounded-xl border border-white/15 bg-slate-950/80 px-4 py-2.5 text-xs font-bold text-slate-200 active:bg-sky-500 active:text-slate-950 backdrop-blur-md"
+              className={`cursor-pointer rounded-xl border px-4 py-2.5 text-xs font-bold backdrop-blur-md transition ${
+                telemetry.steeringAngle > 0.18
+                  ? 'border-sky-300 bg-sky-500 text-slate-950'
+                  : 'border-white/15 bg-slate-950/80 text-slate-200 active:bg-sky-500 active:text-slate-950'
+              }`}
             >
               ◀ {t.steerLeft}
             </button>
@@ -347,7 +351,11 @@ export function HudOverlay() {
               onPointerDown={() => setVirtualPedal('steerRight', true)}
               onPointerUp={() => setVirtualPedal('steerRight', false)}
               onPointerLeave={() => setVirtualPedal('steerRight', false)}
-              className="cursor-pointer rounded-xl border border-white/15 bg-slate-950/80 px-4 py-2.5 text-xs font-bold text-slate-200 active:bg-sky-500 active:text-slate-950 backdrop-blur-md"
+              className={`cursor-pointer rounded-xl border px-4 py-2.5 text-xs font-bold backdrop-blur-md transition ${
+                telemetry.steeringAngle < -0.18
+                  ? 'border-sky-300 bg-sky-500 text-slate-950'
+                  : 'border-white/15 bg-slate-950/80 text-slate-200 active:bg-sky-500 active:text-slate-950'
+              }`}
             >
               {t.steerRight} ▶
             </button>
