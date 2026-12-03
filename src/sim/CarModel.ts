@@ -50,7 +50,7 @@ export class CarModel {
   private roofMesh!: THREE.Mesh;
 
   // Driver head local offset inside chassisGroup (LHD, looking along -Z)
-  readonly driverEyeLocal = new THREE.Vector3(-0.36, 1.19, 0.14);
+  readonly driverEyeLocal = new THREE.Vector3(-0.34, 1.19, 0.36);
 
   constructor(scene: THREE.Scene) {
     this.root.add(this.chassisGroup);
@@ -273,30 +273,35 @@ export class CarModel {
       this.chassisGroup.add(rs);
     }
 
-    // Side mirrors (visible in both 1st and 3rd person)
+    // Side mirrors (angled toward driver and positioned clear of A-pillars in 1st-person)
     for (const side of [-1, 1]) {
       const stalk = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 0.05, 0.06),
+        new THREE.BoxGeometry(0.16, 0.05, 0.06),
         trimMat,
       );
-      stalk.position.set(side * 0.89, 0.85, -0.58);
+      stalk.position.set(side * 0.91, 0.91, -0.84);
       this.chassisGroup.add(stalk);
 
       const housing = new THREE.Mesh(
-        new THREE.BoxGeometry(0.2, 0.12, 0.1),
+        new THREE.BoxGeometry(0.24, 0.14, 0.1),
         paintMat,
       );
-      housing.position.set(side * 0.99, 0.88, -0.58);
-      housing.rotation.y = side * -0.18;
+      housing.position.set(side * 1.04, 0.94, -0.84);
+      housing.rotation.y = side < 0 ? 0.28 : -0.44;
       this.chassisGroup.add(housing);
 
-      // Mirror glass facing rear (+Z)
+      // Mirror glass facing rear (+Z), angled toward driver eye
       const mirrorGlass = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.17, 0.095),
+        new THREE.PlaneGeometry(0.21, 0.115),
         side < 0 ? this.leftMirrorMat : this.rightMirrorMat,
       );
-      mirrorGlass.position.set(side * 0.99, 0.88, -0.528);
-      mirrorGlass.rotation.y = side * -0.18;
+      const yaw = side < 0 ? 0.28 : -0.44;
+      mirrorGlass.position.set(
+        side * 1.04 + Math.sin(yaw) * 0.052,
+        0.94,
+        -0.84 + Math.cos(yaw) * 0.052,
+      );
+      mirrorGlass.rotation.y = yaw;
       this.chassisGroup.add(mirrorGlass);
     }
 

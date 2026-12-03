@@ -73,8 +73,10 @@ export function HudOverlay() {
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-3 sm:p-4">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      {/* Top Group: Toolbar + MiniMap / ExamPanel / Controls (kept near top so windshield & mirrors stay clear) */}
+      <div className="flex flex-col gap-2">
+        {/* Top Bar */}
+        <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           <div className="rounded-xl border border-white/15 bg-slate-950/75 px-3.5 py-2 backdrop-blur-md shadow-lg">
             <div className="text-sm font-bold tracking-wide text-white sm:text-base">
@@ -349,6 +351,7 @@ export function HudOverlay() {
           </div>
           )}
         </div>
+      </div>
       </div>
 
       <ResultModal />

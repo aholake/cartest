@@ -326,7 +326,13 @@ export class SimEngine {
     this.lastCameraMode = mode;
 
     if (mode === 'first') {
-      const targetFov = 68;
+      // Keep horizontal FOV wide enough on narrower windows so both side mirrors stay visible
+      const minHorizTan = 1.28;
+      const adaptiveFov =
+        (2 * Math.atan(minHorizTan / Math.max(0.85, this.mainCamera.aspect)) *
+          180) /
+        Math.PI;
+      const targetFov = Math.min(98, Math.max(80, Math.round(adaptiveFov)));
       if (this.mainCamera.fov !== targetFov) {
         this.mainCamera.fov = targetFov;
         this.mainCamera.updateProjectionMatrix();
@@ -334,7 +340,7 @@ export class SimEngine {
       const eyeWorld = this.carModel.getDriverEyeWorld(this.tmpVecA);
       this.mainCamera.position.copy(eyeWorld);
 
-      const lookLocal = this.tmpVecB.set(-0.22, 1.06, -12);
+      const lookLocal = this.tmpVecB.set(0.02, 1.04, -12);
       lookLocal.applyMatrix4(chassis.matrixWorld);
 
       const upWorld = new THREE.Vector3(0, 1, 0).applyQuaternion(
@@ -427,15 +433,15 @@ export class SimEngine {
       renderOne(
         this.leftMirrorCam,
         this.leftMirrorRT,
-        [-1.02, 0.88, -0.5],
-        [-1.55, 0.72, 12],
+        [-1.08, 0.94, -0.78],
+        [-1.55, 0.78, 12],
       );
     } else if (slot === 1) {
       renderOne(
         this.rightMirrorCam,
         this.rightMirrorRT,
-        [1.02, 0.88, -0.5],
-        [1.55, 0.72, 12],
+        [1.08, 0.94, -0.78],
+        [1.55, 0.78, 12],
       );
     } else {
       renderOne(
