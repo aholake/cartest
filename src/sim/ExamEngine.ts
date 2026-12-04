@@ -945,6 +945,42 @@ export class ExamEngine {
     }
   }
 
+  private isAnyWheelTouchingParallelLines(pose: VehiclePose): boolean {
+    const pb = PARKING_BAYS.parallel;
+    const halfW = pb.w / 2;
+    const halfL = pb.l / 2;
+    const leftX = pb.x - halfW;
+    const rightX = pb.x + halfW;
+    const openNorthZ = pb.z - halfL;
+    const southZ = pb.z + halfL;
+    // Painted line half-width (0.07m) + tire contact margin (0.07m)
+    const pad = 0.14;
+    const endCap = 0.08;
+
+    for (let i = 0; i < pose.wheels.length; i++) {
+      const contact = pose.wheelContacts[i];
+      const wx = contact?.isInContact
+        ? contact.worldX
+        : pose.wheels[i].position.x;
+      const wz = contact?.isInContact
+        ? contact.worldZ
+        : pose.wheels[i].position.z;
+
+      const onZSpan = wz >= openNorthZ - endCap && wz <= southZ + endCap;
+      const touchesLeft = Math.abs(wx - leftX) <= pad && onZSpan;
+      const touchesRight = Math.abs(wx - rightX) <= pad && onZSpan;
+      const touchesSouth =
+        Math.abs(wz - southZ) <= pad &&
+        wx >= leftX - endCap &&
+        wx <= rightX + endCap;
+
+      if (touchesLeft || touchesRight || touchesSouth) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private stepParkingParallel(
     dt: number,
     pose: VehiclePose,
@@ -955,18 +991,21 @@ export class ExamEngine {
     const { x, z } = pose.position;
     const pb = PARKING_BAYS.parallel; // x = -31.5, z = -36.2
 
-    if (Math.abs(x - pb.x) < 3.6 && z > -39.5 && z < -33.2) {
-      if ((z > -34.2 || z < -38.4) && this.linePenaltyCooldown <= 0) {
-        this.linePenaltyCooldown = 2.6;
-        this.deduct(
-          'parking_parallel',
-          5,
-          'Chạm vạch vàng Ô Ghép ngang (-5đ)',
-          'Touched Parallel parking bay line (-5 pts)',
-          soundEnabled,
-        );
-      }
+    if (
+      this.isAnyWheelTouchingParallelLines(pose) &&
+      this.linePenaltyCooldown <= 0
+    ) {
+      this.linePenaltyCooldown = 2.6;
+      this.deduct(
+        'parking_parallel',
+        5,
+        'Chạm vạch vàng Ô Ghép ngang (-5đ)',
+        'Touched Parallel parking bay line (-5 pts)',
+        soundEnabled,
+      );
+    }
 
+    if (Math.abs(x - pb.x) < 3.6 && z > -39.5 && z < -33.2) {
       if (
         !this.parkParaCompleted &&
         Math.abs(x - pb.x) < 1.6 &&
