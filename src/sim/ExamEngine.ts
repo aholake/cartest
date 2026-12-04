@@ -123,6 +123,7 @@ export class ExamEngine {
   private hillTimePenaltyApplied = false;
   private hillRollbackPenaltyApplied = false;
   private hillRpmPenaltyApplied = false;
+  private wheelTrackPenaltyApplied = false;
   private parkVertHoldSec = 0;
   private parkVertCompleted = false;
   private parkParaHoldSec = 0;
@@ -191,6 +192,7 @@ export class ExamEngine {
     this.hillTimePenaltyApplied = false;
     this.hillRollbackPenaltyApplied = false;
     this.hillRpmPenaltyApplied = false;
+    this.wheelTrackPenaltyApplied = false;
     this.parkVertHoldSec = 0;
     this.parkVertCompleted = false;
     this.parkParaHoldSec = 0;
@@ -671,14 +673,14 @@ export class ExamEngine {
     const { x, z } = pose.position;
 
     if (
+      !this.wheelTrackPenaltyApplied &&
       x >= WHEEL_TRACK_X_RANGE.min + 1.0 &&
       x <= WHEEL_TRACK_X_RANGE.max - 1.0 &&
       z >= WHEEL_TRACK_Z - 2.2 &&
-      z <= WHEEL_TRACK_Z + 2.2 &&
-      this.linePenaltyCooldown <= 0
+      z <= WHEEL_TRACK_Z + 2.2
     ) {
       if (Math.abs(z - WHEEL_TRACK_Z) > 0.45) {
-        this.linePenaltyCooldown = 2.6;
+        this.wheelTrackPenaltyApplied = true;
         this.deduct(
           'wheeltrack',
           5,
