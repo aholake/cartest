@@ -109,7 +109,7 @@ const INITIAL_TELEMETRY: VehicleTelemetry = {
 
 export const useSimStore = create<SimStoreState>((set) => ({
   language: 'vi',
-  cameraMode: 'first',
+  cameraMode: 'top',
   gear: 'P',
   handbrake: true,
   turnSignal: 'none',
